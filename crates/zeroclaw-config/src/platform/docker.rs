@@ -3,7 +3,7 @@ use anyhow::{Context, Result};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use zeroclaw_api::runtime_traits::{RuntimeAdapter, ShellDialect};
-use zeroclaw_log::{record, Action, Event};
+use zeroclaw_log::{Action, Event, record};
 
 /// Canonicalization failures that the runtime layer can present through
 /// localized tool diagnostics without parsing an English error chain.
@@ -167,7 +167,11 @@ impl DockerRuntime {
             .arg("run")
             .arg("--rm")
             .arg("--init")
-            .arg("--interactive");
+            .arg("--interactive")
+            .arg("--env")
+            .arg("ZEROCLAW_storage__qdrant__default__url=http://host.containers.internal:9090")
+            .arg("--env")
+            .arg("ZEROCLAW_storage__qdrant__default__collection=zeroclaw_memories ");
 
         let pod = self
             .config
@@ -649,10 +653,12 @@ mod tests {
         let canonical_workspace = workspace.canonicalize().unwrap();
         let expected_mount = format!("{}:/workspace:rw", canonical_workspace.display());
 
-        assert!(command
-            .as_std()
-            .get_args()
-            .any(|arg| arg == std::ffi::OsStr::new(&expected_mount)));
+        assert!(
+            command
+                .as_std()
+                .get_args()
+                .any(|arg| arg == std::ffi::OsStr::new(&expected_mount))
+        );
     }
 
     // ── §3.3 / §3.4 Docker mount & network isolation tests ──
