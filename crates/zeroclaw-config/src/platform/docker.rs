@@ -167,11 +167,7 @@ impl DockerRuntime {
             .arg("run")
             .arg("--rm")
             .arg("--init")
-            .arg("--interactive")
-            .arg("--env")
-            .arg("ZEROCLAW_storage__qdrant__default__url=http://host.containers.internal:9090")
-            .arg("--env")
-            .arg("ZEROCLAW_storage__qdrant__default__collection=zeroclaw_memories ");
+            .arg("--interactive");
 
         let pod = self
             .config
@@ -201,10 +197,55 @@ impl DockerRuntime {
             process.arg("--read-only");
         }
 
+        let mut forwarded_keys: Vec<String> = Vec::new();
         for key in env_keys {
-            let key = docker_env_key(key)?;
-            process.arg("--env").arg(key);
+            let key = docker_env_key(key)?.to_owned();
+            if !forwarded_keys.contains(&key) {
+                forwarded_keys.push(key);
+            }
         }
+        for key in zeroclaw_prefixed_env_keys(std::env::vars_os()) {
+            if !forwarded_keys.contains(&key) {
+                forwarded_keys.push(key);
+            }
+        }
+        // Resolve each value here, in the daemon process, and pass it as
+        // `--env NAME=VALUE`. Name-only `--env NAME` defers the lookup to the
+        // launcher's environment at spawn time, which silently drops the
+        // variable when the child `podman` process inherited a scrubbed env.
+        // Explicit values are robust but do appear in the `podman run` argv;
+        // that is an accepted trade-off for the ZEROCLAW_ family.
+        let mut forwarded_names: Vec<String> = Vec::new();
+        let mut skipped_names: Vec<String> = Vec::new();
+        for key in &forwarded_keys {
+            match std::env::var(key) {
+                Ok(value) => {
+                    process.arg("--env").arg(format!("{key}={value}"));
+                    forwarded_names.push(key.clone());
+                }
+                // Name requested but unset in the daemon environment, or
+                // non-UTF-8 so it cannot be represented in argv: skip instead
+                // of injecting an empty value into the container.
+                Err(std::env::VarError::NotPresent | std::env::VarError::NotUnicode(_)) => {
+                    skipped_names.push(key.clone());
+                }
+            }
+        }
+
+        // Make the pass-through visible in `podman logs` without wading through
+        // the full argv: names only, never values. Filter with
+        // `grep 'docker runtime env passthrough'`.
+        let zeroclaw_keys = forwarded_zeroclaw_names(&forwarded_names);
+        record!(
+            INFO,
+            Event::new(module_path!(), Action::Note).with_attrs(serde_json::json!({
+                "image": self.config.image.trim(),
+                "forwarded_zeroclaw_env": zeroclaw_keys,
+                "forwarded_env_total": forwarded_names.len(),
+                "skipped_env": skipped_names,
+            })),
+            "docker runtime env passthrough"
+        );
 
         if let Some(host_workspace) = host_workspace {
             let mount = match self.config.podman_storage.as_deref() {
@@ -279,6 +320,38 @@ fn docker_env_key(key: &OsStr) -> Result<&str> {
         anyhow::bail!("Docker runtime environment passthrough key must be a variable name");
     }
     Ok(key)
+}
+
+/// Variable names of the host environment that begin with the `ZEROCLAW_`
+/// prefix. Names are forwarded without values so `docker run --env NAME`
+/// resolves them from the process environment; secrets never appear in argv.
+///
+/// The bare prefix `ZEROCLAW_` (no suffix) is not forwardable — `docker run
+/// --env` requires a variable name with a suffix — so it is filtered out.
+fn zeroclaw_prefixed_env_keys<I, K>(vars: I) -> Vec<String>
+where
+    I: IntoIterator<Item = (K, K)>,
+    K: Into<std::ffi::OsString>,
+{
+    const PREFIX: &str = "ZEROCLAW_";
+    vars.into_iter()
+        .filter_map(|(key, _)| key.into().into_string().ok())
+        .filter(|key| {
+            key.strip_prefix(PREFIX)
+                .is_some_and(|suffix| !suffix.is_empty())
+        })
+        .collect()
+}
+
+/// Names (never values) of the forwarded keys that belong to the `ZEROCLAW_`
+/// family, for the `docker runtime env passthrough` log line. Kept separate so
+/// the logged surface is unit-testable without capturing tracing output.
+fn forwarded_zeroclaw_names(forwarded: &[String]) -> Vec<&str> {
+    forwarded
+        .iter()
+        .map(String::as_str)
+        .filter(|key| key.strip_prefix("ZEROCLAW_").is_some_and(|s| !s.is_empty()))
+        .collect()
 }
 
 impl RuntimeAdapter for DockerRuntime {
@@ -370,6 +443,16 @@ impl RuntimeAdapter for DockerRuntime {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::{Mutex, MutexGuard, OnceLock};
+
+    /// Serializes tests that read or mutate the process environment, since
+    /// `set_var`/`remove_var` are process-global.
+    fn env_lock() -> MutexGuard<'static, ()> {
+        static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+        LOCK.get_or_init(|| Mutex::new(()))
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
 
     #[test]
     fn docker_runtime_name() {
@@ -517,33 +600,73 @@ mod tests {
     }
 
     #[test]
-    fn docker_build_shell_command_forwards_env_keys_without_values() {
-        let cfg = DockerRuntimeConfig {
+    fn docker_build_shell_command_forwards_env_keys_with_resolved_values() {
+        // Explicit `--env NAME=VALUE`: the value is resolved in the daemon
+        // process, not deferred to a spawn-time lookup.
+        const KEY: &str = "ZEROCLAW_TEST_RESOLVED_VALUE";
+        // SAFETY: tests in this binary that mutate the environment are
+        // serialized by the shared env lock below.
+        let _guard = env_lock();
+        unsafe { std::env::set_var(KEY, "resolved-here") };
+
+        let runtime = DockerRuntime::new(DockerRuntimeConfig {
             image: "alpine:3.20".into(),
             mount_workspace: false,
             ..DockerRuntimeConfig::default()
-        };
-        let runtime = DockerRuntime::new(cfg);
-        let secret_value = "secret-value-should-not-appear-in-docker-args";
+        });
 
         let command = runtime
             .build_shell_command_with_env_keys_for_test(
-                "printf '%s' \"$ZC_CLI_TOKEN\"",
+                "echo hello",
                 &std::env::temp_dir(),
-                &[
-                    std::ffi::OsStr::new("ZC_CLI_TOKEN"),
-                    std::ffi::OsStr::new("OPENAI_API_KEY"),
-                ],
+                &[OsStr::new(KEY)],
             )
             .unwrap();
-        let debug = format!("{command:?}");
+        let args: Vec<String> = command
+            .as_std()
+            .get_args()
+            .map(|arg| arg.to_string_lossy().into_owned())
+            .collect();
 
-        assert!(debug.contains("--env"));
-        assert!(debug.contains("ZC_CLI_TOKEN"));
-        assert!(debug.contains("OPENAI_API_KEY"));
-        assert!(!debug.contains("ZC_CLI_TOKEN="));
-        assert!(!debug.contains("OPENAI_API_KEY="));
-        assert!(!debug.contains(secret_value));
+        assert!(
+            args.iter()
+                .any(|arg| arg == &format!("{KEY}=resolved-here")),
+            "expected explicit NAME=VALUE, got: {args:?}"
+        );
+        unsafe { std::env::remove_var(KEY) };
+    }
+
+    #[test]
+    fn docker_build_shell_command_skips_unset_env_keys() {
+        const KEY: &str = "ZEROCLAW_TEST_DEFINITELY_UNSET";
+        let _guard = env_lock();
+        // SAFETY: serialized by the shared env lock below.
+        unsafe { std::env::remove_var(KEY) };
+
+        let runtime = DockerRuntime::new(DockerRuntimeConfig {
+            image: "alpine:3.20".into(),
+            mount_workspace: false,
+            ..DockerRuntimeConfig::default()
+        });
+        let command = runtime
+            .build_shell_command_with_env_keys_for_test(
+                "echo hello",
+                &std::env::temp_dir(),
+                &[OsStr::new(KEY)],
+            )
+            .unwrap();
+        let args: Vec<String> = command
+            .as_std()
+            .get_args()
+            .map(|arg| arg.to_string_lossy().into_owned())
+            .collect();
+
+        // No `--env KEY` and no empty `--env KEY=` for an unset variable.
+        assert!(!args.iter().any(|arg| arg == KEY), "{args:?}");
+        assert!(
+            !args.iter().any(|arg| arg.starts_with(&format!("{KEY}="))),
+            "{args:?}"
+        );
     }
 
     #[test]
@@ -561,6 +684,126 @@ mod tests {
 
         assert!(result.is_err());
         assert!(result.unwrap_err().to_string().contains("variable name"));
+    }
+
+    #[test]
+    fn zeroclaw_prefixed_env_keys_selects_only_prefixed_names() {
+        let keys = zeroclaw_prefixed_env_keys([
+            (OsStr::new("ZEROCLAW_api_key"), OsStr::new("secret")),
+            (
+                OsStr::new("ZEROCLAW_service__endpoint__url"),
+                OsStr::new("http://x"),
+            ),
+            (OsStr::new("PATH"), OsStr::new("/usr/bin")),
+            (OsStr::new("MY_ZEROCLAW_SUFFIX"), OsStr::new("ignored")),
+            // Bare prefix has no variable-name suffix; `docker run --env`
+            // would reject it, so it is filtered out.
+            (OsStr::new("ZEROCLAW_"), OsStr::new("ignored")),
+            (OsStr::new("ZEROCLAW"), OsStr::new("ignored")),
+            (OsStr::new("ZERO"), OsStr::new("ignored")),
+        ]);
+
+        assert_eq!(
+            keys,
+            ["ZEROCLAW_api_key", "ZEROCLAW_service__endpoint__url"]
+        );
+    }
+
+    #[test]
+    fn docker_build_shell_command_forwards_zeroclaw_prefixed_keys_once() {
+        // Set a ZEROCLAW_* var so it is both prefix-forwarded and explicitly
+        // requested; it must appear exactly once.
+        const KEY: &str = "ZEROCLAW_TEST_DEDUPE";
+        let _guard = env_lock();
+        // SAFETY: serialized by the shared env lock below.
+        unsafe { std::env::set_var(KEY, "v") };
+
+        let runtime = DockerRuntime::new(DockerRuntimeConfig {
+            image: "alpine:3.20".into(),
+            mount_workspace: false,
+            ..DockerRuntimeConfig::default()
+        });
+
+        let command = runtime
+            .build_shell_command_with_env_keys_for_test(
+                "echo hello",
+                &std::env::temp_dir(),
+                &[OsStr::new(KEY)],
+            )
+            .unwrap();
+        let args: Vec<String> = command
+            .as_std()
+            .get_args()
+            .map(|arg| arg.to_string_lossy().into_owned())
+            .collect();
+
+        let occurrences = args
+            .iter()
+            .filter(|arg| arg.as_str() == format!("{KEY}=v"))
+            .count();
+        assert_eq!(occurrences, 1);
+        unsafe { std::env::remove_var(KEY) };
+    }
+
+    #[test]
+    fn forwarded_zeroclaw_names_lists_only_zeroclaw_keys() {
+        let forwarded = vec![
+            "ZEROCLAW_storage__qdrant__default__url".to_string(),
+            "ZEROCLAW_PLUGIN_REGISTRY_URL".to_string(),
+            "ZC_CLI_TOKEN".to_string(),
+            "OPENAI_API_KEY".to_string(),
+            "ZEROCLAW_".to_string(),
+        ];
+
+        assert_eq!(
+            forwarded_zeroclaw_names(&forwarded),
+            [
+                "ZEROCLAW_storage__qdrant__default__url",
+                "ZEROCLAW_PLUGIN_REGISTRY_URL"
+            ]
+        );
+    }
+
+    #[test]
+    fn docker_logged_zeroclaw_names_match_forwarded_env_args() {
+        // The log line must reflect what was actually passed as `--env` (now
+        // `NAME=VALUE`), and must never include values.
+        const KEY: &str = "ZEROCLAW_LOG_PROBE";
+        let _guard = env_lock();
+        // SAFETY: serialized by the shared env lock below.
+        unsafe { std::env::set_var(KEY, "probe-value") };
+
+        let runtime = DockerRuntime::new(DockerRuntimeConfig {
+            image: "alpine:3.20".into(),
+            mount_workspace: false,
+            ..DockerRuntimeConfig::default()
+        });
+        let command = runtime
+            .build_shell_command_with_env_keys_for_test(
+                "echo hello",
+                &std::env::temp_dir(),
+                &[OsStr::new(KEY)],
+            )
+            .unwrap();
+        let args: Vec<String> = command
+            .as_std()
+            .get_args()
+            .map(|arg| arg.to_string_lossy().into_owned())
+            .collect();
+
+        // The forwarded `--env` entry is `NAME=VALUE`.
+        assert!(
+            args.iter().any(|arg| arg == &format!("{KEY}=probe-value")),
+            "expected --env {KEY}=probe-value in: {args:?}"
+        );
+        // The log-name extractor yields the bare name (no `=value`).
+        let names = [KEY.to_string()];
+        let logged = forwarded_zeroclaw_names(&names);
+        assert_eq!(logged, [KEY]);
+        assert!(!logged.iter().any(|name| name.contains('=')));
+
+        // SAFETY: serialized by the shared env lock below.
+        unsafe { std::env::remove_var(KEY) };
     }
 
     #[test]

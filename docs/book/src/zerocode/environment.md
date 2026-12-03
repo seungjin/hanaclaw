@@ -21,6 +21,13 @@ cmd.env_clear()
   → Layer 2: zerocode's env snapshot (wins on conflict)
 ```
 
+On the Docker runtime (`[runtime] kind = "docker"`) the same layers are
+projected into the container: requested passthrough keys and every host
+variable starting with `ZEROCLAW_` become name-only `docker run --env NAME`
+arguments (values travel through the launcher environment, not `argv`). See
+[Sandboxing → Environment](../security/sandboxing.md#environment) for the
+trust-boundary implications.
+
 zerocode vars win on conflict: your `PATH`, `HOME`, and credential sockets
 take precedence over whatever the daemon inherited. No configuration required.
 

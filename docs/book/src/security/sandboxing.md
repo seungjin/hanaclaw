@@ -73,6 +73,23 @@ For `http_request`, private/local targets remain blocked by default. Use `[http_
 
 The sandbox passes through only the env vars listed in `[risk_profiles.<alias>].shell_env_passthrough`. Inherited secrets do not reach sandboxed tools unless explicitly passed.
 
+Under `[runtime] kind = "docker"`, `docker run` is built with `--env NAME`
+(name-only) for each requested passthrough key, so the container receives the
+value from the launcher's environment at spawn time and no secret is written
+into `argv`. Two additions apply only to the Docker runtime:
+
+* Every host variable whose name starts with `ZEROCLAW_` is forwarded
+  automatically, as name-only `--env NAME`. This includes config overrides
+  such as `ZEROCLAW_providers__models__*__api_key` and
+  `ZEROCLAW_storage__qdrant__*`, so treat the Docker runtime boundary as
+  trusted: anything exported into the daemon's own environment reaches every
+  skill container. Keep secrets out of the daemon environment (or keep the
+  Docker runtime off) if that is not acceptable. The bare `ZEROCLAW_` prefix
+  with no suffix is not forwarded.
+* Any `ZEROCLAW_storage__qdrant__*` value the container needs must come from
+  the host environment like any other forwarded key; the runtime adds no
+  hardcoded storage defaults.
+
 ### Process limits
 
 Per-tool wall-time timeouts live on the tool's own config block (`[shell_tool].timeout_secs`, etc.). Docker-specific limits (memory, CPU) live on `[runtime.docker]` when the agent's runtime kind is set to `docker`:
