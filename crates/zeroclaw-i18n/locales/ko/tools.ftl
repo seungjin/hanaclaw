@@ -1,6 +1,22 @@
+# English tool descriptions (default locale, embedded at compile time)
+#
+# Keys follow the pattern: tool-{name-with-hyphens}
+# e.g. "file_read" → "tool-file-read", "web_search_tool" → "tool-web-search-tool"
+#
+# Literal { and } in values must be escaped as {"{"}  and  {"}"} respectively.
+
+# Keep the DISMISSED status marker literal when translating the surrounding text.
+
+tool-ask-user-result-dismissed = DISMISSED: the question was closed without a choice.
+
+
 tool-backup = 공유 데이터 디렉터리 백업을 생성, 나열, 검증 및 복원합니다
 
 tool-browser = 교체 가능한 백엔드(agent-browser, rust-native, computer_use)를 사용하는 웹/브라우저 자동화. 컴퓨터 사용 사이드카를 통해 DOM 작업과 선택적 OS 수준 작업(mouse_move, mouse_click, mouse_drag, key_type, key_press, screen_capture)을 지원합니다. 'snapshot'을 사용하여 대화형 요소를 참조(@e1, @e2)에 매핑하세요. open 작업에 대해 browser.allowed_domains를 적용합니다.
+
+tool-browser-error-zero-timeout = browser.timeout_secs must be > 0
+
+tool-browser-error-action-timeout = agent-browser '{ $action }' timed out after { $seconds }s (browser.timeout_secs); the subprocess was killed
 
 tool-browser-delegate = Teams, Outlook, Jira, Confluence 같은 웹 애플리케이션과 상호작용하기 위해 브라우저 기반 작업을 브라우저 지원 CLI에 위임합니다
 
@@ -180,13 +196,6 @@ tool-backup-error-non-utf8 = 백업에 UTF-8이 아닌 항목 이름이 있습�
 
 tool-backup-error-contained = 백업 경로는 공유 데이터 디렉터리 안에 있어야 합니다: '{ $path }'
 
-# English tool descriptions (default locale, embedded at compile time)
-#
-# Keys follow the pattern: tool-{name-with-hyphens}
-# e.g. "file_read" → "tool-file-read", "web_search_tool" → "tool-web-search-tool"
-#
-# Literal { and } in values must be escaped as {"{"}  and  {"}"} respectively.
-
 tool-backup-error-invalid-name = 잘못된 백업 이름: '{ $name }'
 
 tool-backup-error-symlink = 백업 데이터의 심볼릭 링크를 따라가는 것을 거부합니다: '{ $path }'
@@ -265,6 +274,8 @@ tool-microsoft365 = Microsoft 365 통합: Microsoft Graph API를 통해 Outlook 
 
 tool-model-routing-config = 기본 모델 설정, 시나리오 기반 제공자/모델 경로, 분류 규칙, 별칭이 있는 에이전트 프로필을 관리합니다
 
+tool-model-routing-config-invalid-scenario = Invalid upsert_scenario arguments. Supply nonempty strings for: { $required }. Fix missing, non-string, or blank fields: { $invalid }.
+
 tool-model-routing-config-error-missing-risk-profile = 에이전트 `{$agent}`이(가) 없는 위험 프로필 `{$profile}`을(를) 참조합니다
 
 tool-model-routing-config-error-shared-risk-profile = 위험 프로필 `{$profile}`을(를) 다른 에이전트가 공유하고 있습니다. 에이전트 범위 변경을 거부합니다
@@ -277,6 +288,7 @@ tool-model-routing-config-error-shared-runtime-profile = 런타임 프로필 `{$
 
 tool-model-routing-config-error-runtime-profile-collision = 런타임 프로필 `{$profile}`이(가) 이미 있습니다. 에이전트 `{$agent}`을(를) 격리하는 동안 덮어쓰기를 거부합니다
 
+
 tool-notion = Notion과 상호작용합니다: 데이터베이스 쿼리, 페이지 읽기/생성/업데이트, 작업 공간 검색.
 
 tool-project-intel = 프로젝트 전달 인텔리전스: 상태 보고서 생성, 위험 감지, 고객 업데이트 초안 작성, 스프린트 요약, 노력 추정. 읽기 전용 분석 도구입니다.
@@ -284,6 +296,8 @@ tool-project-intel = 프로젝트 전달 인텔리전스: 상태 보고서 생�
 tool-proxy-config = ZeroClaw 프록시 설정을 관리합니다(범위: environment | zeroclaw | services). 런타임 및 프로세스 환경 적용을 포함합니다
 
 tool-pushover = 기기로 Pushover 알림을 보냅니다. .env 파일에 PUSHOVER_TOKEN과 PUSHOVER_USER_KEY가 필요합니다.
+
+tool-read-skill = Read the full source file for an available skill by name. Use this when its prompt entry says the instructions load on demand.
 
 tool-schedule = 예약된 셸 전용 작업을 관리합니다. 작업: create/add/once/list/get/cancel/remove/pause/resume. 경고: 이 도구는 출력이 로그에만 기록되고 어떤 채널로도 전달되지 않는 셸 작업을 만듭니다. Discord/Telegram/Slack/Matrix로 예약 메시지를 보내려면 job_type='agent'와 {"{"}"mode":"announce","channel":"discord","to":"<channel_id>"{"}"} 같은 delivery 구성을 사용하여 cron_add 도구를 사용하세요.
 
@@ -333,13 +347,6 @@ tool-browser-screenshot-error-sidecar-empty-png = computer-use 사이드카가 �
 
 tool-browser-screenshot-error-sidecar-not-png = computer-use 사이드카가 PNG가 아닌 스크린샷 페이로드를 반환했습니다
 
-# English tool descriptions (default locale, embedded at compile time)
-#
-# Keys follow the pattern: tool-{name-with-hyphens}
-# e.g. "file_read" → "tool-file-read", "web_search_tool" → "tool-web-search-tool"
-#
-# Literal { and } in values must be escaped as {"{"}  and  {"}"} respectively.
-
 tool-browser-screenshot-error-sidecar-non-json-success = computer-use 사이드카가 경로가 포함된 스크린샷 요청에 대해 JSON이 아닌 성공 응답을 반환했습니다. 요청한 파일은 작성되지 않았습니다
 
 tool-browser-screenshot-error-allocated-target-exists = 할당된 스크린샷 대상 '{ $filename }'이(가) 이미 있습니다. 덮어쓰지 말고 명시적인 `path`를 전달하세요
@@ -378,6 +385,10 @@ tool-web-search-tool-error-anysearch-config-read = AnySearch API 키를 위해 �
 
 tool-web-search-tool-error-anysearch-response-too-large = AnySearch 응답이 { $limit }바이트 크기 제한을 초과합니다
 
+tool-web-search-tool-error-parallel-invalid-response = Parallel returned invalid web search results.
+
+tool-web-search-tool-error-parallel-timeout = Parallel web search timed out (search_status=unavailable, transport=timeout).
+
 tool-web-search-tool-error-anysearch-invalid-response = 잘못된 AnySearch API 응답
 
 tool-web-search-tool-error-anysearch-api = AnySearch가 오류를 반환했습니다(코드 { $code }): { $message }
@@ -385,6 +396,24 @@ tool-web-search-tool-error-anysearch-api = AnySearch가 오류를 반환했습�
 tool-web-search-tool-anysearch-no-title = 제목 없음
 
 tool-web-search-tool-anysearch-no-error-details = 오류 세부 정보 없음
+
+tool-web-search-tool-error-firecrawl-api-key-not-configured = Firecrawl API key not configured. Set [web_search] firecrawl_api_key in config.toml (or ZEROCLAW_web_search__firecrawl_api_key). Obtain one at https://www.firecrawl.dev/app/api-keys?utm_source=zeroclaw&utm_medium=integration
+
+tool-web-search-tool-error-firecrawl-api-key-decrypted-empty = Firecrawl API key not configured (decrypted value is empty)
+
+tool-web-search-tool-error-firecrawl-config-read = Failed to read config file { $path } for Firecrawl API key: { $error }
+
+tool-web-search-tool-error-firecrawl-config-parse = Failed to parse config file { $path } for Firecrawl API key (error_code={ $error_code }{ $location }). Fix the TOML syntax; the parser message is withheld because it can quote the offending line.
+
+tool-web-search-tool-error-firecrawl-config-parse-line = , line={ $line }
+
+tool-web-search-tool-error-firecrawl-invalid-response = Invalid Firecrawl API response
+
+tool-web-search-tool-error-firecrawl-api = Firecrawl search returned an error: { $message }
+
+tool-web-search-tool-firecrawl-no-title = No title
+
+tool-web-search-tool-firecrawl-no-error-details = (no message)
 
 tool-workspace = 다중 클라이언트 작업 공간을 관리합니다. 하위 명령: list, switch, create, info, export. 각 작업 공간은 격리된 메모리, 감사, 비밀 정보 및 도구 제한을 제공합니다.
 
@@ -426,3 +455,41 @@ tool-a2a-cancel-desc-task-id = 취소할 작업 ID.
 
 tool-a2a-cancel-desc-agent = 작업을 생성한 선택적 에이전트 별칭 또는 테넌트(a2a_send에서 가져옴). 검색을 다시 실행할 때 취소를 올바른 인터페이스로 라우팅하는 데 도움이 됩니다(캐시된 경로가 먼저 사용됨).
 
+tool-send-via-error-no-active-reply = No active channel reply to redirect. To start or resume a conversation, call send_via with both `target` and a non-empty `body`.
+
+tool-send-via-description-background =
+    Send a message immediately to a configured channel peer. Both `target` and a non-empty `body` are required: this task has no active channel reply to redirect. Sending starts or resumes the recipient's conversation; no inbound message is required. The target must be a channel alias or a peer group the active agent belongs to. `modality` defaults to the peer group's output modality.
+
+tool-send-via-description-routing =
+    Control where and how this turn's reply is delivered, or send an extra message to another channel.
+
+    WHEN TO USE: call this tool at the start of your response whenever the user requests a specific reply format or destination — e.g. "reply by text", "send as voice", "text only", "send to my email", "redirect to Discord". Do not wait for the user to name the tool; infer intent from natural language just as you would use a weather tool when asked for the weather.
+
+    Without `body` (routing instruction — affects this turn's main reply):
+    - `send_via(modality: "text")` — reply by text even on a voice-only peer
+    - `send_via(modality: "voice")` — reply by voice even on a text-only peer
+    - `send_via(target: "discord.main")` — redirect reply to another channel
+    - `send_via(target: "discord.main", modality: "voice")` — redirect + force modality
+    At least one of `target` or `modality` is required when `body` is absent.
+    Modality applies to this turn's final reply. Progress already streamed earlier in the turn (e.g. Telegram multi_message narration) keeps its streamed modality and is not retracted.
+
+    With `body` (immediate fanout — main reply still goes to originating channel):
+    - `send_via(target: "email.default", body: "...")` — send separate content elsewhere
+    `target` is required when `body` is present.
+
+    `target` must be a channel alias (e.g. `telegram.default`) or a peer group name the active agent belongs to. `modality` defaults to the peer group's output_modality.
+
+tool-send-via-param-target =
+    Channel alias (e.g. telegram.default) or peer group name. Required when body is present. Optional otherwise (omit = same channel).
+
+tool-send-via-param-modality =
+    Delivery modality. Omit to inherit from the peer group's output_modality.
+
+tool-send-via-param-body =
+    Message content for an immediate fanout send. Omit to set a routing instruction for the current reply instead.
+
+tool-send-via-param-background-target =
+    Required destination: a configured channel alias or authorized peer group.
+
+tool-send-via-param-background-body =
+    Required non-empty message content to send immediately.

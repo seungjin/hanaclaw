@@ -6,6 +6,10 @@ cli-no-command-provided = 명령이 제공되지 않았습니다.
 
 cli-try-quickstart = `zeroclaw quickstart`를 실행하여 첫 에이전트를 만드세요.
 
+cli-tool-file-read-directory = Cannot read a directory as a file. Specify a file path.
+
+cli-tool-file-read-failed = Failed to read file: {$error}
+
 cli-quickstart-about = 첫 에이전트를 처음부터 끝까지 만들기
 
 cli-agent-about = AI 에이전트 루프 시작
@@ -21,6 +25,8 @@ cli-service-about = OS 서비스 수명 주기 관리 (launchd/systemd 사용자
 cli-doctor-about = 데몬/스케줄러/채널 신선도 진단 실행
 
 cli-status-about = 시스템 상태 표시 (전체 세부 정보)
+
+cli-status-format-local-health = Output format: "exit-code" exits 0 when the local daemon answers health with daemon status "ok", and 1 otherwise.
 
 cli-estop-about = 긴급 정지 상태 활성화, 조회 및 재개
 
@@ -277,8 +283,6 @@ cli-skills-bundle-include = include: {$values}
 
 cli-skills-bundle-exclude = exclude: {$values}
 
-
-
 cli-skills-bundle-show-no-skills = (설치된 스킬 없음)
 
 cli-skills-bundle-show-skills-header = 스킬 ({$count}):
@@ -328,9 +332,13 @@ cli-oidc-browser-open = 로그인을 위해 브라우저를 엽니다. 열리지
 
 cli-oidc-browser-waiting = 브라우저 로그인이 완료되기를 기다리는 중...
 
+cli-oidc-browser-start-failed = could not start sign-in
+
 cli-auth-list-about = 인증 프로필 나열
 
 cli-auth-status-about = 활성 프로필 및 토큰 만료 정보와 함께 인증 상태 표시
+
+cli-auth-usage-about = Show ChatGPT/Codex subscription usage (5-hour and weekly) for an `openai.<alias>` route
 
 cli-memory-list-about = 선택적 필터와 함께 메모리 항목 나열
 
@@ -530,8 +538,6 @@ cli-update-long-about =
       zeroclaw update --force              # 확인 없이 설치
       zeroclaw update --version 0.6.0      # 특정 버전 설치
 
-
-
 cli-self-test-long-about =
     ZeroClaw 설치를 검증하기 위해 진단 자체 테스트를 실행합니다.
 
@@ -650,6 +656,10 @@ channel-whatsapp-web-delivery-failure-note-one = (참고: WhatsApp 미디어 첨
 
 channel-whatsapp-web-delivery-failure-note-many = (참고: WhatsApp 미디어 첨부 파일 {$count}개를 전달하지 못했습니다.)
 
+channel-signal-delivery-failure-note-one = (note: I couldn't deliver {$count} file.)
+
+channel-signal-delivery-failure-note-many = (note: I couldn't deliver {$count} files.)
+
 channel-line-bind-success = ✅ 페어링되었습니다! 이제 대화할 수 있습니다.
 
 channel-line-bind-persist-failed = 페어링을 저장할 수 없습니다. 봇 관리자에게 새 페어링 코드를 요청한 뒤 다시 시도하세요.
@@ -674,8 +684,29 @@ channel-telegram-cmd-models-desc = 사용 가능한 model_providers 나열 또�
 
 channel-telegram-cmd-config-desc = 현재 구성 표시
 
-# Onboarding — OpenAI auth picker
+# ── Telegram: unauthorized-sender notice ──
+# Sent to a sender who is not on this channel's allowlist. Two variants: the
+# bind form while startup pairing is active, and the allowlist form when the
+# allowlist already resolves peers — that deployment authorizes from
+# configuration, so the sender has no operator terminal to reach.
+# `channels.telegram.<alias>.unauthorized_message` overrides both.
+channel-telegram-unauthorized-bind =
+    🔐 This bot requires operator approval.
 
+    Copy this command to the operator terminal:
+    `{ $bindCommand }`
+
+    After the operator runs it, send your message again.
+
+
+channel-telegram-unauthorized-allowlist =
+    🔐 This bot requires operator approval.
+
+    Ask the operator to authorize this Telegram account: { $identity }
+
+    After the operator authorizes it, send your message again.
+
+# Onboarding — OpenAI auth picker
 onboard-openai-auth-note =
     OpenAI 인증:
     • API 키 — platform.openai.com을 통한 표준 API 액세스 (sk-...)
@@ -696,24 +727,24 @@ onboard-openai-codex-followup =
 # gateway never performs (a leading `~` or any `$VAR` / `${VAR}`).
 # Issue #6079; companion runtime check in
 # `crates/zeroclaw-runtime/src/doctor/mod.rs` and `src/commands/self_test.rs`.
-
 cli-web-dist-dir-reason-tilde = 확장되지 않는 `~`로 시작합니다
 
 cli-web-dist-dir-reason-dollar = 확장되지 않는 `$`가 포함되어 있습니다
 
 cli-doctor-web-dist-dir-expansion-warning = gateway.web_dist_dir = "{$path}" — {$reason}; gateway.web_dist_dir은 그대로 읽히므로 값을 직접 확장하세요(예: 절대 경로)
+
 # Diagnostics emitted by `zeroclaw doctor` cross-checking OpenAI Codex
 # (OAuth/subscription) credentials against OpenAI provider slots that opt in
 # via `requires_openai_auth = true`. A signed-in credential with no slot — or a
 # slot with no credential — otherwise stays silent until the first model call,
 # where it surfaces as a confusing auth error. Companion runtime check in
 # `crates/zeroclaw-runtime/src/doctor/mod.rs`.
-
 cli-doctor-codex-auth-profile-no-slot = OpenAI Codex 자격 증명에 로그인되어 있지만 이를 사용하는 모델 제공자 슬롯이 없습니다. OpenAI 제공자 슬롯에서 `requires_openai_auth = true`를 설정하고 에이전트의 `model_provider`를 해당 슬롯으로 지정하거나 `zeroclaw quickstart`를 실행하세요.
 
 cli-doctor-codex-auth-slot-no-profile = OpenAI 슬롯 {$slots}에 `requires_openai_auth = true`가 설정되어 있지만 OpenAI Codex 자격 증명에 로그인되어 있지 않습니다. `zeroclaw auth login --provider openai-codex`를 실행하세요.
 
 cli-doctor-codex-auth-ok = OpenAI Codex 자격 증명에 로그인되어 있으며 모델 제공자 슬롯에서 참조되고 있습니다.
+
 # Bootstrap files over the per-file cap the agent-loop and channel prompt
 # paths apply while the agent's effective `compact_context` setting is on.
 # Prospective wording: ACP sessions load these files through a separate
@@ -721,7 +752,6 @@ cli-doctor-codex-auth-ok = OpenAI Codex 자격 증명에 로그인되어 있으�
 # exclusions in `crates/zeroclaw-runtime/src/doctor/mod.rs`); the counts are
 # the per-file stage, before the whole-prompt budget, and the same counts
 # are logged under `agent.bootstrap_file_truncated` when a file is cut.
-
 cli-doctor-bootstrap-file-truncated-compact = [{$alias}] {$file}: 이 파일을 주입하는 에이전트 루프 및 채널 턴에서 파일별 상한으로 인해 {$total}자 중 {$retained}자가 유지됩니다({$discarded}자 폐기, 전체 프롬프트 예산 이전 단계). 이 에이전트는 compact_context가 켜져 있어 각 부트스트랩 파일이 {$limit}자로 제한됩니다. `[runtime_profiles.{$profile}]`에서 `compact_context = false`를 설정하거나 파일을 줄이세요.
 
 cli-doctor-bootstrap-file-truncated-compact-no-profile = [{$alias}] {$file}: 이 파일을 주입하는 에이전트 루프 및 채널 턴에서 파일별 상한으로 인해 {$total}자 중 {$retained}자가 유지됩니다({$discarded}자 폐기, 전체 프롬프트 예산 이전 단계). 이 에이전트는 compact_context가 켜져 있으며(기본값, 런타임 프로필 미지정) 각 부트스트랩 파일이 {$limit}자로 제한됩니다. `compact_context = false`를 포함한 `[runtime_profiles.<name>]`을 추가하고 에이전트에 `runtime_profile = "<name>"`을 설정하거나 파일을 줄이세요.
@@ -742,17 +772,48 @@ cli-self-test-web-dist-dir-pass-literal = {$path} (리터럴 경로)
 
 cli-self-test-web-dist-dir-fail-expansion = 경고: {$path} — {$reason}; gateway.web_dist_dir은 그대로 읽히므로 값을 직접 확장하세요(예: 절대 경로)
 
-# Service lifecycle warnings.
+cli-self-test-gateway-not-in-build = not included in this build (CLI-only)
 
+# Service lifecycle warnings.
 cli-service-systemd-linger-disabled-warning = systemd 사용자 linger가 비활성화되어 있습니다. ZeroClaw의 사용자 서비스가 로그아웃 후 중지될 수 있습니다. 다음으로 활성화하세요: loginctl enable-linger {$user}
+
+cli-config-lifecycle-dir-not-directory =
+    Config lifecycle path {$path} is not a directory. ZeroClaw creates it as a directory, so something else replaced it. Check what it is, remove it, then retry:
+    {$command}
+
+cli-config-lifecycle-dir-root-owner =
+    Config lifecycle directory {$path} belongs to root, usually because ZeroClaw was run with sudo. Run ZeroClaw as {$user}, not with sudo. Other files written during that run may belong to root too. Check the directory's contents, then give it back and retry:
+    {$command}
+    If chown has no effect, the data directory is on a filesystem that does not keep Unix permissions; point data_dir at a local filesystem.
+
+cli-config-lifecycle-dir-running-as-root = Config lifecycle directory {$path} belongs to {$owner}, but ZeroClaw is running as root. Run ZeroClaw as {$owner}, without sudo.
+
+cli-config-lifecycle-dir-foreign-owner =
+    Config lifecycle directory {$path} belongs to {$owner}, but ZeroClaw is running as {$user}. If it should belong to {$user}, check its contents first, because chown -R also hands over anything another user hard-linked into it (ZeroClaw's .lifecycle holds only config-lifecycle.lock, with a link count of 1). Then take it over and retry:
+    {$command}
+    Otherwise run ZeroClaw as {$owner}. If chown has no effect, the data directory is on a filesystem that does not keep Unix permissions; point data_dir at a local filesystem.
+
+cli-config-lifecycle-dir-writable =
+    Config lifecycle directory {$path} is writable by its group or by other users (mode {$mode}), so they could replace its config lock. ZeroClaw creates it owner-only and does not change the permissions of an existing directory. Check its contents, then restrict it and retry:
+    {$command}
+    If chmod has no effect, the data directory is on a filesystem that does not keep Unix permissions; point data_dir at a local filesystem.
+
+cli-config-data-dir-root-owner =
+    Data directory {$path} belongs to root, so ZeroClaw cannot create its config lock directory there. If an earlier run with sudo created it, give it back and retry:
+    {$command}
+    If it belongs to root on purpose, run ZeroClaw as its owner or point data_dir elsewhere.
+
+cli-config-data-dir-running-as-root = Data directory {$path} belongs to {$owner}, but ZeroClaw is running as root. Run ZeroClaw as {$owner}, without sudo.
+
+cli-config-data-dir-foreign-owner =
+    Data directory {$path} belongs to {$owner}, so ZeroClaw, running as {$user}, cannot create its config lock directory there. Run ZeroClaw as {$owner}, or point data_dir at a directory of your own. If the directory really is yours, check its contents first, because chown -R also hands over anything another user hard-linked into it, then take it over and retry:
+    {$command}
+    If chown has no effect, the data directory is on a filesystem that does not keep Unix permissions; point data_dir at a local filesystem.
 
 cli-standalone-daemon-owned = 다른 ZeroClaw 프로세스가 {$path}의 구성 상태를 소유하고 있는 동안에는 `zeroclaw {$command}`를 실행할 수 없습니다. 소유 프로세스를 중지하거나 해당 프로세스의 데몬 기반 인터페이스를 사용한 뒤 다시 시도하세요. 에이전트 작업은 시작되지 않았습니다.
 
 # ── peripherals (zeroclaw peripheral) ──
-
 cli-peripherals-none = 구성된 주변 기기가 없습니다.
-
-
 
 cli-peripherals-add-hint = 다음 명령으로 추가하세요: zeroclaw peripheral add <board> <path>
 
@@ -773,7 +834,6 @@ cli-peripherals-unoq-needs-hardware = Uno Q 설정에는 'hardware' 기능이 �
 cli-peripherals-nucleo-needs-hardware = Nucleo 플래시에는 'hardware' 기능이 필요합니다.
 
 # ── skills (zeroclaw skills list) ──
-
 cli-skills-none-installed = 설치된 스킬이 없습니다.
 
 cli-skills-create-hint = {"  "}생성: zeroclaw skills add my-skill --bundle <alias>
@@ -805,7 +865,6 @@ cli-skills-skipped-reason = {"    "}이유: {$reason}
 cli-skills-skipped-scripts-hint = {"    "}활성화하려면 zeroclaw 설정에서 `skills.allow_scripts = true`를 지정하세요.
 
 # ── sop (zeroclaw sop) ──
-
 cli-sop-none = SOP를 찾을 수 없습니다.
 
 cli-sop-pending-none = 승인을 기다리는 SOP 실행이 없습니다.
@@ -825,8 +884,16 @@ cli-sop-logs-disabled = 로그 저장이 활성화되어 있지 않습니다.
 cli-sop-logs-incomplete = 일부 보관된 로그 세그먼트를 읽을 수 없었습니다. 이 기록은 불완전할 수 있습니다.
 
 cli-sop-status-failure-reason = 실패 이유: {$reason}
-# gateway WebSocket SOP approval error frames (UI-surfaced)
 
+cli-sop-run-copy-stale = Run {$run_id} changed in the store since this engine last read it (revision {$seen_revision} -> {$stored_revision}, now {$status} on step {$step}); this engine adopted the stored record and did not apply the transition
+
+cli-sop-run-copy-revision-unknown = unknown
+
+cli-sop-run-copy-changed = Run {$run_id} changed in the store since this engine last read it
+
+cli-sop-run-copy-reload-failed = Run {$run_id} changed in the store since this engine last read it, and reloading it failed: {$error}
+
+# gateway WebSocket SOP approval error frames (UI-surfaced)
 cli-sop-ws-invalid-approval = sop approval_response에는 run_id와 approve 또는 deny 결정이 필요합니다
 
 cli-sop-ws-resolve-failed = sop 확인 실패: {$error}
@@ -880,7 +947,6 @@ cli-sop-steps = {"  "}단계:
 cli-sop-step-tools = 도구: {$tools}
 
 # ── memory (zeroclaw memory) ──
-
 cli-memory-reindexing = 메모리 백엔드를 다시 인덱싱하는 중...
 
 cli-memory-none = 메모리 항목을 찾을 수 없습니다.
@@ -920,7 +986,6 @@ cli-memory-aborted = 중단되었습니다.
 cli-memory-deleted-key = 키 삭제됨: {$key}
 
 # ── cron (zeroclaw cron) ──
-
 cli-cron-none = 아직 예약된 작업이 없습니다.
 
 cli-cron-usage = 사용법:
@@ -943,7 +1008,15 @@ cli-cron-added-interval-agent = ✅ 간격 에이전트 cron 작업 {$id}을(를
 
 cli-cron-added-interval = ✅ 간격 cron 작업 {$id}을(를) 추가했습니다
 
+cli-cron-agent = {"  "}Agent: {$v}
+
 cli-cron-updated = ✅ cron 작업 {$id}을(를) 업데이트했습니다
+
+cli-cron-owner-empty = Cron job '{$id}': the agent alias cannot be empty
+
+cli-cron-owner-declarative = Cron job '{$id}': the owning agent of a declarative job is set by [agents.<alias>].cron_jobs in config.toml, not the database. Move the id between agents' cron_jobs lists and restart the daemon.
+
+cli-cron-update-owner-forbidden = cron_update cannot change a job's owning agent. Ask an operator to reassign it with `zeroclaw cron update <id> --agent <alias>`.
 
 cli-cron-update-no-field = --expression, --tz, --command, --name, --allowed-tool, --uses-memory 중 하나 이상 또는 전달 플래그(--channel, --to, --thread, --best-effort, --no-best-effort)를 제공해야 합니다
 
@@ -982,7 +1055,6 @@ cli-cron-delivery = {"  "}전달: {$v}
 cli-cron-delivery-disabled = 비활성화됨 (출력이 어디로도 전송되지 않음)
 
 # ── main / status / quickstart / pairing / desktop ──
-
 cli-no-command = 명령이 제공되지 않았습니다.
 
 cli-press-enter = 종료하려면 Enter를 누르세요...
@@ -1079,8 +1151,6 @@ cli-quickstart-auth-codex-skip-hint = {"  "}나중에 완료: zeroclaw auth logi
 
 cli-quickstart-auth-anthropic-prompt = 지금 Anthropic 제공자 `{$alias}`에 대해 `claude setup-token`을 실행하시겠습니까?
 
-
-
 cli-quickstart-auth-anthropic-token-prompt = `claude setup-token`에서 생성된 토큰을 붙여넣으세요
 
 cli-quickstart-auth-anthropic-saved = {"  "}anthropic.{$alias}에 대한 Claude 설정 토큰을 저장했습니다
@@ -1092,6 +1162,8 @@ cli-quickstart-auth-failed = {"  "}인증 설정이 완료되지 않았습니다
 cli-quickstart-model-field-missing-warning = 경고: 스키마가 `{$provider}`에 대한 `model` 필드를 생성하지 않았습니다 — 수동 입력으로 전환합니다. 이 문제를 보고해 주세요.
 
 cli-quickstart-model-id-for = {$name}의 모델 ID
+
+cli-quickstart-model-type-id = Type a model ID…
 
 cli-quickstart-risk-profile-prompt = 위험 프로필
 
@@ -1273,7 +1345,7 @@ cli-quickstart-plugins-not-a-tool = {$name}을(를) 건너뛰었습니다: 매�
 
 cli-quickstart-plugins-failed = {$name}이(가) 설치되지 않았습니다: {$error}
 
-cli-quickstart-plugins-legacy-row-refused = {$name}이(가) 설치되지 않았습니다: 해당 구성 항목이 '{$legacy}'라는 [[plugins.entries]] 행 옆에 추가되어야 하는데, 이 행은 형식 있는 구성 이전의 1.0 이전 키 형식입니다. 구성 파일에서 해당 행의 이름을 '{$key}'(으)로 바꾸고 저장한 뒤 퀵스타트를 다시 실행하세요.
+cli-quickstart-plugins-legacy-row-refused = {$name}이(가) 설치되지 않았습니다: 해당 구성 항목이 '{$legacy}'라는 [[plugins.entries]] 행 옆에 추가되어야 하는데, 이 행은 형식 있는 구성 이전의 1.0 이전 키 형식입니다. 구성 파일에서 해당 행의 이름을 '{$key}'(으)로 바꾸고 저장한 뒤 Quickstart를 다시 실행하세요.
 
 cli-quickstart-plugins-load-check-failed = {$name}이(가) 설치되지 않았습니다: 이 호스트에서 로드되지 않습니다: {$error}. 시작 시 건너뛴다는 점을 감수하고 그래도 설치하려면 다음을 실행하세요: {$command}. 이 명령은 서명이나 네트워크 접근에 대해 묻지 않으며, 매니페스트가 선언한 HTTP 대상으로 생성하는 구성 항목을 채웁니다.
 
@@ -1319,8 +1391,6 @@ cli-quickstart-plugins-skipped = {$name}을(를) 건너뛰었습니다. 이 플�
 
 cli-quickstart-plugins-config-heading = {$name} 설정:
 
-
-
 cli-quickstart-plugins-config-unsupported = {$name}에 퀵스타트가 프롬프트로 물어볼 수 없는 설정이 있습니다: {$keys}. 나중에 `zeroclaw config set`으로 설정하세요.
 
 cli-quickstart-plugins-config-required-unsupported = {$name}에 퀵스타트가 프롬프트로 물어볼 수 없는 필수 설정이 있습니다: {$keys}. 여기서 어떤 응답으로도 설정을 완료할 수 없으므로 퀵스타트는 이를 묻지 않습니다.
@@ -1356,8 +1426,6 @@ cli-quickstart-plugins-row-skipped = {$name}은(는) 구성 항목 없이 설치
 cli-quickstart-plugins-grant-declared-later = {$name}이(가) 선언한 {$count}개 대상에 접근하도록 허용하려면, 항목을 만든 뒤 다음도 실행하세요: {$command}
 
 cli-quickstart-plugins-no-declared-hosts = {$name}은(는) 네트워크 접근을 요청하지만 대상을 선언하지 않으므로 구성 항목이 아무것도 허용하지 않습니다. 배포에서 사용하는 호스트를 허용하려면 다음 명령에 쉼표로 구분된 하나의 값으로 덧붙이세요: {$command}
-
-cli-quickstart-plugins-declared-hosts-not-granted = {$name}이(가) 선언한 대상: {$hosts}. 퀵스타트는 http_client를 요청하는 플러그인에만 선언된 대상 허용을 제안하므로 구성 항목이 이 중 아무것도 허용하지 않습니다. 허용하려면 다음을 실행하세요: {$command}
 
 cli-quickstart-plugins-activation-heading = 플러그인을 활성화하면 {$settings}이(가) 켜지며, 다음이 활성화됩니다:
 
@@ -1427,7 +1495,7 @@ cli-quickstart-plugins-apply-failed-state-activated = 에이전트 단계 전에
 
 cli-quickstart-plugins-apply-failed-activated = 에이전트 단계 전에 켜진 플러그인 활성화는 켜진 상태로 유지됩니다.
 
-cli-quickstart-plugins-agent-not-created = 에이전트가 만들어지지 않았습니다.
+cli-quickstart-plugins-agent-not-created = Quickstart에서 에이전트가 만들어지지 않았습니다.
 
 cli-quickstart-plugins-remove-heading = 이번 실행에서 설치한 플러그인을 제거하려면 다음을 실행하세요:
 
@@ -1496,8 +1564,6 @@ cli-gateway-running-q = {"   "}게이트웨이가 실행 중인가요? 다음으
 cli-status-title = 🦀 ZeroClaw 상태
 
 cli-security-status-title = ZeroClaw 보안 상태
-
-
 
 cli-security-status-source = 소스:        {$v}
 
@@ -1582,7 +1648,6 @@ cli-desktop-linux-pkg = {"  "}이 페이지는 아키텍처별 .deb 및 .AppImag
 cli-desktop-launching = ZeroClaw 컴패니언 앱을 실행하는 중...
 
 # ── status fields ──
-
 cli-status-version = 버전:        {$v}
 
 cli-status-workspace = 작업 공간:   {$v}
@@ -1607,9 +1672,14 @@ cli-status-agent-no-risk-profile-summary = {$alias}=<risk_profile 없음>
 
 cli-status-runtime = ⚙️  런타임:       {$v}
 
-cli-status-web-ui-found = 🌐 웹 UI:        찾음 ({$path})
+cli-status-web-ui-found = 🌐 Web UI:        찾음 ({$path})
 
-cli-status-web-ui-missing = 🌐 웹 UI:        없음
+cli-status-web-ui-missing = 🌐 Web UI:        없음
+
+cli-status-web-ui-not-in-build = 🌐 웹 UI:        이 빌드에 포함되지 않음 (CLI 전용)
+
+# A build without the gateway answers this for `zeroclaw gateway …` and `zeroclaw desktop`.
+cli-no-dashboard-in-build = This ZeroClaw build has no dashboard or web gateway (CLI-only build). To use them, install the standard build: curl -fsSL https://raw.githubusercontent.com/zeroclaw-labs/zeroclaw/master/install.sh | sh
 
 cli-status-heartbeat = 💓 하트비트:      {$v}
 
@@ -1674,7 +1744,6 @@ cli-status-channel-not-configured = ❌ {$status}
 cli-status-channel-not-compiled = 🚫 구성됨, 컴파일되지 않음
 
 # ── desktop / config / plugins / estop / auth ──
-
 cli-desktop-not-installed = ZeroClaw 컴패니언 앱이 설치되어 있지 않습니다.
 
 cli-desktop-blurb1 = 컴패니언 앱은 CLI와 동일한 게이트웨이에 연결하는
@@ -1727,7 +1796,7 @@ cli-plugin-config-entry-seeded = '{$name}'에 대한 [[plugins.entries]]를 생�
 
 cli-plugin-config-entry-key = 구성 항목 키 ({$capability}): {$key}
 
-cli-plugin-config-entry-key-channel = 구성 항목 키 (채널 플러그인.{$alias}): {$key}
+cli-plugin-config-entry-key-channel = 구성 항목 키(채널 plugin.{$alias}): {$key}
 
 cli-plugin-config-entry-seed-skipped = 경고: '{$name}'의 구성 항목 생성을 건너뛰었습니다: 디스크의 [plugins] 섹션이 잘못된 형식입니다. 이를 복구하고 `name = "{$name}"`이 있는 [[plugins.entries]] 블록을 추가한 뒤, `zeroclaw config set plugins.entries.{$name}.config.<key>`로 값을 설정하세요.
 
@@ -1765,8 +1834,6 @@ cli-plugin-egress-legacy-inert = {$name}: 구성 행이 여전히 1.0 이전 키
 
 cli-plugin-egress-invalid-grant = {$name}: 런타임이 외부 통신 허용({$reason})을 거부합니다 — 수정할 때까지 모든 요청이 거부됩니다. 허용을 다음으로 교체하세요: {$command}
 
-
-
 cli-plugin-egress-invalid-grant-legacy = {$name}: 런타임이 외부 통신 허용({$reason})을 거부합니다 — 수정할 때까지 모든 요청이 거부됩니다. 구성 행이 여전히 1.0 이전 키 형식을 사용하므로 행을 마이그레이션한 뒤 허용을 교체하세요:
 
 cli-plugin-egress-repair-incomplete = {$name}: 출력된 명령을 실행해도 런타임이 허용({$reason})을 여전히 거부합니다. `plugins.entries.{$key}.egress_allow_private`를 허용된 호스트와 일치하도록 수정하거나 예외를 제거하세요.
@@ -1774,6 +1841,10 @@ cli-plugin-egress-repair-incomplete = {$name}: 출력된 명령을 실행해도 
 cli-plugin-egress-deployment-rejected = 런타임이 이 배포의 모든 플러그인 외부 통신 정책({$reason})을 거부하므로 수정할 때까지 어떤 플러그인의 허용도 적용될 수 없습니다. `security.nat64_prefixes`와 `plugins.limits.max_connections_per_instance`를 확인하세요.
 
 cli-plugin-install-verify-failed = 설치 실패: '{$name}'이(가) 이 호스트에서 로드되지 않습니다: {$error} — 이 호스트의 WIT(wit/v0 참조)에 맞게 플러그인을 다시 빌드하거나, 그래도 설치하려면 --no-verify로 재정의하세요.
+
+cli-plugin-install-package-name-reserved = install failed: '{$package}' will not register: package name '{$name}' is reserved by a built-in tool. Rename the plugin package so it does not use a reserved built-in tool name.
+
+cli-plugin-install-tool-name-reserved = install failed: '{$package}' will not register: its tool name '{$name}' is reserved by a built-in tool. Declare a different tool name in the plugin.
 
 cli-plugin-install-verify-bypassed = 참고: '{$name}'의 설치 시 로드 검사를 건너뜁니다 (--no-verify). 이 호스트에서 로드되지 않으면 시작 시 건너뛰어집니다
 
@@ -1801,11 +1872,59 @@ cli-plugin-list-entry-loads = {$name} v{$version} — {$description} [로드됨]
 
 cli-plugin-list-entry-failed = {$name} v{$version} — {$description} [로드되지 않음: {$error}]
 
+cli-plugin-list-entry-package-name-reserved = {$name} v{$version} — {$description} [will not register: package name '{$reserved}' is reserved by a built-in tool]
+
+cli-plugin-list-entry-tool-name-reserved = {$name} v{$version} — {$description} [will not register: tool name '{$reserved}' is reserved by a built-in tool]
+
 cli-plugin-list-entry-no-component = {$name} v{$version} — {$description} [로드할 구성 요소 없음]
 
-cli-config-section-retired-wati = 경고: WATI 지원이 제거되어 폐기된 WATI 채널 구성 섹션 `{$section}`은 무시됩니다. Cloud API 또는 WhatsApp Web을 사용하는 `[channels.whatsapp.<alias>]`로 마이그레이션한 뒤 사용하지 않는 WATI API 토큰을 폐기하세요.
+cli-config-migration-assumed-v1 = warning: {$path} has no `schema_version`, so it was read as schema V1 and migrated from there. The V1 migration reshapes sections written for a newer version: provider entries can end up nested one level too deep, and channel sections are merged into a `default` alias. If this file was written for a newer ZeroClaw, add `schema_version` at the top with the version it was written for (restore the `.backup` copy first if `zeroclaw config migrate` already rewrote it).
 
-cli-config-section-retired-node-transport = 경고: 레거시 HMAC 노드 전송이 제거되어 폐기된 `[node_transport]` 구성은 무시됩니다. config.toml에서 해당 섹션을 삭제하세요.
+cli-config-retired-key-removed = warning: dropped retired config key `{$key}` from {$path}: {$reason}
+
+cli-config-capped-key-lowered = warning: lowered config key `{$key}` in {$path} to its maximum: {$reason}
+
+cli-config-capped-reason-pairing-code-ttl = a pairing code stays redeemable for at most 600 seconds (10 minutes)
+
+cli-config-retired-reason-nevis = the Nevis IAM integration was removed; configure `[oidc.<alias>]` with `[users]` and `[permission_profiles]` instead
+
+cli-config-retired-reason-agent-tunable = agent-inline runtime tunables are no longer read; runtime profiles are authoritative, so set this key on the agent's `[runtime_profiles.<profile>]` instead
+
+cli-config-retired-reason-summary-model = the deprecated bare model id had no provider identity and was never read; `summary_provider` replaced it (context compression itself is not currently implemented in the runtime)
+
+cli-config-retired-reason-node-transport = the legacy HMAC node transport was removed
+
+cli-config-retired-reason-wati = WATI support was removed; migrate to `[channels.whatsapp.<alias>]` using the Cloud API or WhatsApp Web, then revoke the unused WATI API token
+
+cli-config-retired-reason-irc = the built-in IRC channel moved to the `irc` plugin; run `zeroclaw plugin install irc` and `zeroclaw plugin bind irc --channel-alias <alias>`, set its config and passwords again, and replace `irc.<alias>` with `plugin.<alias>` in agent channels and peer groups
+
+cli-config-retired-reason-twitch = the built-in Twitch channel moved to the `twitch` plugin; run `zeroclaw plugin install twitch` and `zeroclaw plugin bind twitch --channel-alias <alias> --egress declared`, set its config and OAuth token again, and replace `twitch.<alias>` with `plugin.<alias>` in agent channels and peer groups
+
+cli-config-retired-reason-twitter = a top-level `[twitter]` section is not read; configure the Twitter channel as `[channels.twitter.<alias>]`
+
+cli-config-retired-reason-reddit = a top-level `[reddit]` section is not read; configure the Reddit channel as `[channels.reddit.<alias>]`
+
+cli-config-retired-reason-notion = a `[channels.notion]` table is not read; Notion is configured in the top-level `[notion]` section, whose database poller is the `notion` channel
+
+cli-config-retired-reason-pairing-code-length = the dashboard no longer has its own pairing-code length; `[gateway.pairing_code]` `length` sets it for every pairing surface
+
+cli-config-retired-reason-swarms = swarms were removed in V3
+
+cli-config-retired-reason-global-fallback = the global fallback lists were removed in V3; set `fallback` on each `[providers.models.<type>.<alias>]` instead
+
+cli-config-retired-reason-tts-default = there is no global default TTS provider; set `tts_provider` on each `[agents.<alias>]` instead
+
+cli-config-retired-reason-global-transcription = there is no global default transcription provider; set `transcription_provider` on each `[agents.<alias>]` instead
+
+cli-config-retired-reason-identity = identity is set per agent; move it to `[agents.<alias>.identity]`
+
+cli-config-retired-reason-pairing-max-pending = the gateway keeps one pending pairing code at a time, and issuing a new code cancels the previous one
+
+cli-config-migration-inferred-v3 = warning: {$path} has no `schema_version`, but its sections are in the V3 format, so it was read as schema V3 and migrated from there. Run `zeroclaw config migrate` to write the current `schema_version` into the file.
+
+cli-config-env-override-retired = warning: ignored `{$variable}`, which sets a retired config key: {$reason}
+
+cli-config-migration-pending = warning: these changes apply to this run only. Run `zeroclaw config migrate` to write them to {$path}.
 
 cli-plugin-removed = 플러그인 '{$name}'을(를) 제거했습니다.
 
@@ -1887,8 +2006,6 @@ cli-plugin-channel-restart-note = 실행 중인 데몬은 다시 시작하거나
 
 cli-plugin-channel-bind-hint = 패키지 '{$name}'이(가) 채널을 제공합니다. 인스턴스를 바인딩하려면 ALIAS를 선택한 별칭으로 바꾸고 다음을 실행하세요: {$command}
 
-
-
 cli-plugin-channel-bind-hint-egress = 패키지 '{$name}'이(가) 채널을 제공하며, 매니페스트가 {$hosts}을(를) 선언합니다. 인스턴스를 바인딩하려면 ALIAS를 선택한 별칭으로 바꾸고 아래 명령 중 하나를 실행하세요: `--egress none`은 네트워크 접근 없이 바인딩하고, `--egress declared`는 해당 대상을 허용합니다.
 
 cli-plugin-not-found = 플러그인 '{$name}'을(를) 찾을 수 없습니다.
@@ -1945,6 +2062,10 @@ cli-plugin-update-not-in-registry = 레지스트리에 '{$spec}'이(가) 없습�
 
 cli-plugin-update-does-not-load = 이 호스트에서 로드되지 않습니다: {$error}
 
+cli-plugin-update-package-name-reserved = it will not register: package name '{$name}' is reserved by a built-in tool. Rename the plugin package so it does not use a reserved built-in tool name
+
+cli-plugin-update-tool-name-reserved = it will not register: its tool name '{$name}' is reserved by a built-in tool. Declare a different tool name in the plugin
+
 cli-plugin-update-displaced-ambiguous = 중단된 업데이트로 '{$name}'의 사본이 여러 개({$paths}) 남았으며 마지막으로 설치된 것이 무엇인지 알 수 없습니다. 유지할 사본의 이름을 플러그인 디렉터리에서 '{$name}'(으)로 바꾼 뒤 이 명령을 다시 실행하세요
 
 cli-plugin-update-displaced-occupied = 중단된 업데이트로 {$displaced}에 남았지만 {$occupant}이(가) 방해하고 있습니다. 이를 옮긴 뒤 이 명령을 다시 실행하세요
@@ -1965,6 +2086,8 @@ cli-estop-resume-done = 긴급 정지 재개가 완료되었습니다.
 
 cli-estop-engaged = 긴급 정지가 작동했습니다.
 
+cli-estop-not-enforced = `zeroclaw estop` is not enforced: no running agent, daemon, or tool reads the estop state file, so engaging it would not stop anything. The estop state was not changed. To halt the agent now, stop the ZeroClaw process itself.
+
 cli-estop-status = 긴급 정지 상태:
 
 cli-auth-none = 구성된 인증 프로필이 없습니다.
@@ -1972,7 +2095,6 @@ cli-auth-none = 구성된 인증 프로필이 없습니다.
 cli-auth-active = 활성 프로필:
 
 # ── misc main (errors, config, plugin info, estop fields, auth) ──
-
 cli-warn-crypto-provider = 경고: 기본 암호화 제공자를 설치하지 못했습니다: {$err}
 
 cli-error-label = {"   "}오류: {$err}
@@ -1989,6 +2111,8 @@ cli-config-secret-set = {$path}이(가) 설정됨 (암호화된 비밀 — 값�
 
 cli-config-secret-unset = {$path}이(가) 설정되지 않음 (암호화된 비밀)
 
+cli-config-value-prompt = {$path}의 값을 입력하세요
+
 cli-config-updated = {$path}을(를) 업데이트했습니다.
 
 cli-config-review-hint = `zeroclaw config list`를 실행하여 검토한 뒤 필수 필드를 설정하세요.
@@ -2002,6 +2126,8 @@ model-switch-provider-not-allowed = 활성 노력 라우팅 정책에서 {$provi
 model-switch-route-selector-not-allowed = 모델 ID는 라우트 선택자가 될 수 없습니다. 제공자 로컬 모델 ID를 제공하세요.
 
 cli-config-backed-up = {$path}에 백업했습니다
+
+cli-config-kept-original = Kept the schema V{$version} original as {$path}, readable only by you. It is never replaced, and it still holds any secrets the migration removed; delete it once you no longer need to go back to an older ZeroClaw.
 
 cli-plugin-name-version = 플러그인: {$name} v{$version}
 
@@ -2021,10 +2147,21 @@ cli-plugin-info-load-failed =
     로드: 아니요. {$error}
     이 호스트와 함께 제공되는 WIT(wit/v0 참조)에 맞게 플러그인을 다시 빌드한 뒤 재설치하세요.
 
+cli-plugin-info-package-name-reserved =
+    Loads: no. The runtime refuses registration before loading the component: package name '{$name}' is reserved by a built-in tool.
+    Rename the plugin package so it does not use a reserved built-in tool name.
+
+cli-plugin-info-tool-name-reserved =
+    Loads: no. The component instantiates against this host's WIT world, but the runtime will not register it: tool name '{$name}' is reserved by a built-in tool.
+    Declare a different tool name in the plugin.
+
 cli-plugin-info-load-not-applicable = 로드: 해당 없음. 스킬 전용 플러그인이므로 인스턴스화할 구성 요소가 없습니다.
 
 cli-plugin-info-load-failed-exit = 플러그인 '{$name}'이(가) 이 호스트에서 로드되지 않습니다
 
+cli-plugin-info-load-config-refused =
+    로드: 아니요. 컴포넌트는 이 호스트의 WIT 월드에 대해 인스턴스화되지만, 런타임이 구성을 거부했습니다: {$error}
+    구성은 '{$key}'라는 이름의 [[plugins.entries]] 행의 `config` 맵입니다. 설치된 패키지의 config_schema에 맞게 수정하거나, 패키지가 config_schema를 선언하지 않는다면 해당 값을 제거하세요.
 cli-estop-domains-none = {"  "}domain_blocks:  (없음)
 
 cli-estop-domains = {"  "}domain_blocks:  {$v}
@@ -2041,11 +2178,31 @@ cli-auth-active-for = {$provider}의 활성 프로필: {$profile}
 
 cli-auth-refresh-ok = ✓ 토큰 새로 고침 성공 (프로필 {$profile})
 
+cli-auth-codex-refresh-reused = This OpenAI Codex refresh token was already used. If you imported your Codex CLI login, run `{$command}` again. For a named profile, add `--profile <name>`. Otherwise, sign in again.
+
 cli-auth-removed = 인증 프로필 {$provider}:{$profile}을(를) 제거했습니다
 
 cli-auth-not-found = 인증 프로필을 찾을 수 없습니다: {$provider}:{$profile}
 
 cli-auth-xai-imported = {$path}에서 xAI 인증 프로필을 가져왔습니다
+
+cli-auth-gemini-personal-account-warning =
+    ================================================================================
+    WARNING: PERSONAL GOOGLE ACCOUNTS DO NOT WORK WITH THIS LOGIN
+    ================================================================================
+    Google stopped serving Gemini Code Assist to Google AI free, Pro, and Ultra
+    accounts on June 18, 2026, and suspends accounts that use a consumer Google
+    login from third-party tools such as ZeroClaw. Do not sign in with a personal
+    Google account here.
+
+    Continue only with your own Google Cloud OAuth client and an account licensed
+    for Gemini Code Assist Standard or Enterprise.
+
+    For everything else, use one of:
+      - providers.models.gemini.<alias> with an API key
+      - providers.models.antigravity_cli.<alias> with a Gemini API key, Agent
+        Platform, or Gemini Enterprise
+    ================================================================================
 
 cli-auth-xai-device-code-started = xAI 기기 코드 로그인을 시작했습니다.
 
@@ -2066,7 +2223,6 @@ cli-auth-xai-no-pending-login = 대기 중인 xAI 로그인이 없습니다. 먼
 cli-auth-paste-redirect-requires-input = paste-redirect에는 리디렉션 URL 또는 OAuth 코드가 필요합니다
 
 # ── locales fetch ──
-
 cli-locales-fetched = {"  "}가져옴 {$name} -> {$path}
 
 cli-locales-skipped = {"  "}건너뜀 {$name}: 업스트림에 없음 ({$path}; 시도한 ref: {$refs})
@@ -2074,7 +2230,6 @@ cli-locales-skipped = {"  "}건너뜀 {$name}: 업스트림에 없음 ({$path}; 
 cli-locales-installed = {$dir} 아래에 '{$locale}'용 카탈로그 {$count}개를 설치했습니다
 
 # ── browse (zeroclaw browse) ──
-
 cli-browse-header = {$path} (항목 {$count}개)
 
 cli-browse-empty = (비어 있음)
@@ -2082,7 +2237,6 @@ cli-browse-empty = (비어 있음)
 cli-browse-file-bytes = {$name} ({$bytes}바이트)
 
 # ── hardware (zeroclaw hardware) ──
-
 cli-hardware-feature-required = 하드웨어 검색에는 'hardware' 기능이 필요합니다.
 
 cli-hardware-feature-build = 빌드 명령: cargo build --features hardware
@@ -2092,7 +2246,6 @@ cli-hardware-unsupported-platform = 이 플랫폼에서는 하드웨어 USB 검�
 cli-hardware-supported-platforms = 지원 플랫폼: Linux, macOS, Windows.
 
 # ── update (zeroclaw update) ──
-
 cli-update-already-current = 이미 최신 상태입니다 (v{$version}).
 
 cli-update-success = v{$version}(으)로 성공적으로 업데이트했습니다!
@@ -2105,8 +2258,16 @@ cli-update-forcing-reinstall = 강제 재설치: v{$current} -> v{$latest}
 
 cli-update-not-writable = 설치 디렉터리 {$dir}에 쓸 수 없습니다 ({$error}). 권한을 높여 `zeroclaw update`를 다시 실행하세요 (macOS/Linux에서는 sudo, Windows에서는 관리자 콘솔)
 
-# ── self-test (zeroclaw self-test) ──
+# A CLI-only build (no gateway) answers `zeroclaw update` with this unless --standard is given.
+cli-update-cli-only-needs-standard =
+    This is a CLI-only build, and releases publish only the standard build. The standard build adds the dashboard and web gateway, which start with the daemon, by default on {$address} with pairing required.
+    To switch to the standard build, run: zeroclaw update --standard
+    To stay CLI-only, re-run the installer: install.sh --cli-only
 
+
+cli-update-switching-to-standard = Switching this CLI-only build to the standard build, which adds the dashboard and web gateway.
+
+# ── self-test (zeroclaw self-test) ──
 cli-selftest-all-passed = 검사 {$total}개가 모두 통과했습니다.
 
 cli-selftest-some-failed = 검사 {$total}개 중 {$failed}개가 실패했습니다.
@@ -2114,7 +2275,6 @@ cli-selftest-some-failed = 검사 {$total}개 중 {$failed}개가 실패했습�
 cli-selftest-channel-config-uncompiled = 컴파일된 채널 유형 {$compiled}개, 컴파일 및 구성됨 {$configured}개; 구성되었지만 컴파일되지 않음: {$names}. 소스에서 `./install.sh --source --preset full`, `--features channels-full`, 또는 특정 `channel-*` 기능으로 빌드하세요.
 
 # ── channels (zeroclaw channel list) ──
-
 cli-channels-header = 채널:
 
 cli-channels-cli-always = {"  "}✅ CLI (항상 사용 가능)
@@ -2133,23 +2293,25 @@ cli-channels-doctor-hint = 상태를 확인하려면:    zeroclaw channel doctor
 
 cli-channels-configure-hint = 구성하려면:      zeroclaw config set channels.<name>.<field>=<value>
 
+# Refusal when a cron announcement or one-off send names a channel instance
+# whose `enabled` is false. `table` is the config table (`lark` for Feishu).
+
+cli-channels-delivery-disabled = [channels.{$table}.{$alias}] is disabled; set enabled = true to deliver
+
 cli-models-set-ok = { $provider }의 기본 모델을 "{ $model }"(으)로 설정했습니다.
 
 cli-models-status-current = 기본 모델: { $model } (제공자: { $provider })
-
-
 
 cli-models-status-none = 구성된 기본 모델이 없습니다.
 
 # ── Agent turn-engine user-visible markers (#7415) ────────────────────
 # Appended to (or persisted as) assistant output when a turn is cut short;
 # shown to end users across every transport (channels, WS, RPC, ACP, CLI).
-
 turn-interrupted-by-user = [사용자에 의해 중단됨]
+
 # Shown when a turn ends because the client RPC channel cancelled it. The actor
 # is not verified: human interrupt and programmatic client cancels both arrive
 # on this path, so the wording names the channel, not a user.
-
 turn-cancelled-client-rpc = [클라이언트를 통해 턴 취소됨]
 
 turn-stream-interrupted = [스트림 중단됨]
@@ -2169,47 +2331,48 @@ turn-provider-images-quarantined =
 turn-failed = [턴 실패]
 
 turn-failed-attachment-omitted = [첨부 파일 생략됨: 제공자가 실패한 턴에서 이를 거부했습니다]
+
 # Trailing notice appended (and streamed as a final chunk) when the resilient
 # provider wrapper served the turn with a different model or provider than the
 # one requested, so silent model downgrades stay visible on direct-turn
 # surfaces (WS, RPC/ZeroCode, ACP).
-
 turn-model-fallback-notice = ⚡ { $requested_model }({ $requested_provider })을(를) 사용할 수 없어 이 응답은 { $actual_model }({ $actual_provider })이(가) 처리했습니다.
+
 # Shown at the end of agent output when the tool call loop exhausted its
 # iteration budget and the agent cannot continue without exceeding limits.
-
 turn-max-iterations-reached = *턴 중지됨: 최대 도구 반복 횟수({ $max_iterations })에 도달했습니다.*
 
 turn-execution-tree-budget-reached = *턴 중지됨: 실행 트리 반복 예산을 모두 소진했습니다.*
 
 turn-context-window-exceeded-error = 이 요청이 선택한 모델의 컨텍스트 창을 초과합니다. 요청이나 활성화된 도구를 줄이거나, 더 큰 컨텍스트 창을 가진 모델을 선택하세요.
+
 # Breadcrumb injected into history where older turns were dropped to fit the
 # context budget; user-visible across channels, WS, RPC, ACP.
-
 history-trim-breadcrumb = [컨텍스트 창에 맞추기 위해 이전 턴 생략됨]
-# Reason carried on every history_trimmed event (WS, SSE, ACP).
 
+# Reason carried on every history_trimmed event (WS, SSE, ACP).
 history-trim-reason-budget = 컨텍스트 토큰 예산 초과
 
 history-trim-reason-message-cap = 기록 턴 한도 초과
 
 history-trim-reason-recovery = 컨텍스트 창 넘침 복구
+
 # Remediation surfaced when the system prompt + inlined tool definitions alone
 # meet or exceed the context budget, so no amount of conversation trimming can
 # fit the request (#5808).
-
 history-trim-floor-exceeds-budget = 시스템 프롬프트와 도구 정의만으로({$floor} 토큰) 컨텍스트 예산({$budget} 토큰)을 충족하거나 초과합니다. [runtime_profiles.<name>] max_context_tokens를 높이거나, 사용하지 않는 통합을 비활성화하여 도구 표면을 줄이세요
+
 # Refusal returned when the ingress policy layer (RFC #6971) drops an inbound
 # turn before it reaches the model. Unreachable under the default `Loop` policy
 # (phase 1); becomes live when non-`Loop` policy is configured (phase 3).
-
 turn-ingress-dropped = 이 요청은 처리되지 않았습니다: { $reason }
 
 turn-tool-interrupted-before-result = [이 도구가 결과를 생성하기 전에 사용자에 의해 중단됨]
+
 # Safe reply delivered when the model repeatedly emits malformed internal
 # tool-call protocol and the turn gives up retrying.
-
 channel-runtime-malformed-tool-output = 내부 도구 호출 형식 오류가 발생하여 이 요청을 완료할 수 없었습니다. 다시 시도해 주세요.
+
 # Safe reply delivered when the streaming protocol guard withheld the same
 # response text on two attempts that were both rejected as tool-protocol
 # parse issues (a recovered valid tool call is not stopped this way):
@@ -2217,7 +2380,6 @@ channel-runtime-malformed-tool-output = 내부 도구 호출 형식 오류가 �
 # spending another model call. Prose released ahead of the envelope may
 # already have reached the user, so the text claims nothing about the rest
 # of the reply.
-
 cli-agent-error-protocol-guard-withheld = 이 응답에서 도구 프로토콜 형태의 부분을 보류했으며, 재시도해도 동일한 텍스트가 생성되었습니다.
 
 channel-runtime-progress-received = 수신됨
@@ -2350,8 +2512,6 @@ channel-runtime-safeguard-footer-server =
 channel-runtime-safeguard-footer-client =
     🛡️ 안전 보호 장치가 이 요청을 표시했습니다 — **{ $served }**(으)로 전환했습니다 (요청: `{ $requested }`).
 
-
-
 channel-runtime-safeguard-footer-client-server =
     🛡️ 안전 보호 장치가 이 요청을 표시했습니다 — 대체 체인을 통해 **{ $served }**(으)로 전환했습니다 (요청: `{ $requested }`).
 
@@ -2366,7 +2526,6 @@ delegate-provider-fallback-header = [에이전트 '{ $agent }' (요청: { $reque
 delegate-provider-fallback-header-agentic = [에이전트 '{ $agent }' (요청: { $requested_provider }/{ $requested_model }; 처리: { $actual_provider }/{ $actual_model }, 에이전틱)]
 
 # ── Alias CRUD CLI — zeroclaw {agents,providers,channels} {create,list,rename,delete} (#7468 / #7175) ──
-
 cli-alias-list-empty = ({$section} 아래에 항목 없음)
 
 cli-alias-created = {$section}.{$alias}을(를) 만들었습니다
@@ -2428,7 +2587,6 @@ cli-bundle-not-configured = 스킬 번들 '{$alias}'이(가) 구성되어 있지
 cli-bundle-rename-failed = 이름 변경 실패: {$error}
 
 # ── Agent bundle export — zeroclaw agents export ──
-
 cli-agent-export-workspace-root-escape = 에이전트 작업 공간 {$path}은(는) 설치의 agents 트리 아래 실제 디렉터리를 통해 도달할 수 없습니다: {$at}이(가) 심볼릭 링크이거나 해당 트리를 벗어나므로, 복사본이 무엇을 담게 될지 증명할 수 없습니다
 
 cli-agent-export-skill-root-escape = {$path}의 스킬 번들 `{$alias}`은(는) 설치의 공유 트리 아래 실제 디렉터리를 통해 도달할 수 없습니다: {$at}이(가) 심볼릭 링크이거나 해당 트리를 벗어나므로, 복사본이 무엇을 담게 될지 증명할 수 없습니다
@@ -2500,7 +2658,6 @@ cli-agent-export-content-not-scrubbed = ⚠️  담긴 파일 {$count}개는 그
 cli-agent-export-review-hint = 공유하기 전에 config.toml, zeroclaw-agent.toml 및 번들이 담는 파일을 검토하세요.
 
 # ── Skill-bundle CLI — zeroclaw skills bundle {add,remove,rename} (#7468 / #7175) ──
-
 cli-bundle-exists = 스킬 번들 '{$alias}'이(가) 이미 있습니다 (변경 없음)
 
 cli-bundle-created = skill_bundles.{$alias}을(를) 만들었습니다 (디렉터리: {$dir})
@@ -2523,7 +2680,6 @@ cli-bundle-renamed = skill_bundles.{$from} → skill_bundles.{$to}(으)로 이�
 
 # ── Web dashboard restart hints — RestartInfo.hint shown after an in-app upgrade (PR #8173) ──
 # The first four are shell command templates shown verbatim; they are not translated.
-
 cli-gateway-restart-hint-kubernetes = kubectl rollout restart deployment/zeroclaw
 
 cli-gateway-restart-hint-container = docker compose restart
@@ -2531,8 +2687,6 @@ cli-gateway-restart-hint-container = docker compose restart
 cli-gateway-restart-hint-systemd = systemctl restart zeroclaw
 
 cli-gateway-restart-hint-launchd = launchctl kickstart -k <your-zeroclaw-label>
-
-
 
 cli-gateway-restart-hint-process = `zeroclaw daemon` 프로세스 다시 시작
 
@@ -2542,7 +2696,6 @@ cli-gateway-restart-hint-process = `zeroclaw daemon` 프로세스 다시 시작
 # (shared event bus / canvas / reload channel) and cannot adopt a separate
 # process, so it fails fast with an actionable message instead of degrading into
 # a supervisor retry loop. The two variants differ only by who holds the port.
-
 cli-daemon-gateway-already-running = ZeroClaw 게이트웨이가 이미 {$host}:{$port}에서 실행 중입니다. 데몬은 자체 게이트웨이를 감독하며 같은 주소에서 두 번째 게이트웨이를 시작하지 않습니다. 해당 게이트웨이를 중지하거나 `zeroclaw config set gateway.port <port>`로 데몬을 빈 포트로 지정한 뒤 데몬을 다시 실행하세요.
 
 cli-daemon-gateway-port-occupied = 게이트웨이 주소 {$host}:{$port}이(가) 이미 다른 프로세스에서 사용 중입니다. 포트를 비우거나 `zeroclaw config set gateway.port <port>`로 데몬을 빈 포트로 지정한 뒤 데몬을 다시 실행하세요.
@@ -2562,12 +2715,15 @@ cli-daemon-started-pairing = 페어링:     활성화됨 (현재 상태는 위�
 cli-daemon-started-stop = 중지하려면 Ctrl+C 또는 SIGTERM
 
 # ── daemon mTLS and enrollment operator output ──
-
 cli-relay-rotation-requested = 릴레이 node-id 순환을 요청했습니다. 실행 중인 데몬은 약 {$secs}초 이내에 순환하며, 새 ID는 클라이언트가 다음 인증서 갱신 시 대역 내로 전달됩니다.
 
 cli-relay-claim-ok = 데몬이 릴레이 {$relay}에서 node-id {$node_id}(으)로 클레임되었습니다. 구성에 [relay]를 작성했습니다. 릴레이에 등록하려면 데몬을 시작(또는 다시 시작)하세요.
 
 cli-relay-claim-wss-disabled = 참고: [wss]가 비활성화되어 있으며 릴레이는 활성화될 때까지 등록을 거부합니다. 위의 클레임은 저장되었고 유효하게 유지됩니다. WSS 리스너를 활성화한 뒤(보안 전송 가이드 참조) 다음 시작 시 바인딩이 적용됩니다.
+
+cli-relay-dashboard-no-gateway = [relay.dashboard] is enabled, but this build has no gateway to serve the dashboard. Use a build with the `gateway` feature, or disable [relay.dashboard].
+
+cli-relay-dashboard-bad-origin = [relay.dashboard] domain and port must form the dashboard's HTTPS origin
 
 cli-mtls-issued-client-cert = '{$name}'의 클라이언트 인증서를 발급했습니다:
 
@@ -2615,13 +2771,19 @@ cli-enroll-sas = {"    "}SAS          : {$sas}
 
 cli-tunnel-tcp-service-published = {"  "}🔒 터널 {$service} (TLS 통과): {$endpoint}
 
-# ── Context window (doctor update-context-windows, agent interactive) ──
+# ── Supplied capabilities (CLI session channel, delegate tool preparation) ──
+cli-agent-error-channel-unavailable = This agent has no channel for the CLI session.
 
+
+tool-delegate-error-target-tools-initialization = Tools could not be prepared safely for agent '{$agent_name}'.
+
+# ── Context window (doctor update-context-windows, agent interactive) ──
 cli-delegate-error-invalid-semantic-completion = 에이전트 '{$agent_name}' 실패: 모델 제공자가 잘못된 의미 완성을 반환했습니다.
 
 cli-agent-error-invalid-semantic-completion = 모델 제공자가 잘못된 의미 완성을 반환했습니다.
 
 cli-delegate-error-incomplete-after-provider-tools = 에이전트 '{$agent_name}' 실패: 모델 제공자가 제공자 실행 도구 이후 최종 응답 없이 종료되었습니다.
+
 cli-agent-error-incomplete-after-provider-tools = 모델 제공자가 제공자 실행 도구 이후 최종 응답 없이 종료되었습니다.
 
 cli-agent-vision-unsupported-by-fallback = 이미지 표시 {$marker_count}개를 받았지만 대체 model_provider={$fallback_name}이(가) 비전 입력을 지원하지 않습니다
@@ -2696,7 +2858,6 @@ cli-doctor-cache-write-failed = 모델 캐시를 저장하지 못했습니다: {
 cli-doctor-probe-timeout-message = 모델 프로빙 시간이 초과되었습니다. 일부 제공자 카탈로그에 연결할 수 없을 수 있습니다. Doctor를 다시 실행하여 새로 고칠 수 있습니다.
 
 # ── Degraded config sections (doctor diagnose, #8835) ──
-
 cli-doctor-degraded-security = 보안에 중요한 구성 섹션 `{$path}`이(가) 유효하지 않아 데몬이 부팅할 수 있도록 기본값으로 재설정되었습니다. 실행 중 보안 태세가 의도한 것보다 약할 수 있습니다. `zeroclaw config migrate`를 실행하여 구문 오류를 확인한 뒤 파일을 복구하세요.
 
 cli-doctor-degraded-section = 구성 섹션 `{$path}`이(가) 잘못된 형식이어서 기본값으로 재설정되었습니다. 해당 섹션의 값은 적용되지 않습니다. `zeroclaw config migrate`를 실행하여 구문 오류를 확인한 뒤 파일을 복구하세요.
@@ -2704,6 +2865,8 @@ cli-doctor-degraded-section = 구성 섹션 `{$path}`이(가) 잘못된 형식�
 cli-doctor-verifiable-intent-tool-withheld = verifiable_intent.enabled가 설정되어 있지만, 자격 증명 체인 검증기가 존재할 때까지 vi_verify 도구가 모델에 표시되는 레지스트리에서 보류됩니다. 이 섹션을 활성화해도 상거래 도구 호출에 대한 자격 증명 검증이 활성화되지 않습니다. 발급 및 검증 라이브러리 경로는 영향을 받지 않습니다.
 
 cli-doctor-security-audit-disabled-drops-certificate-record = security.audit.enabled=false: 인증서는 감사 기록 없이 발급되고 갱신됩니다. 어떤 방식으로든 명령 실행은 감사되지 않습니다. 프로덕션 경로가 도구 명령을 기록하지 않기 때문입니다. 인증서 기록을 유지하려면 이 섹션을 활성화된 상태로 두고, 무엇이 실행되었는지 기록이 필요하다면 ZeroClaw 프로세스를 관찰하는 외부 감독자나 로깅 래퍼, 또는 OS 수준 프로세스 계정을 사용하세요.
+
+cli-doctor-dead-delegate-grants = Delegate grants at {$path} can never run: the agent's risk profile forbids delegation (delegation_policy.mode) or blocks the `delegate` tool (allowed_tools, deny_all_tools or excluded_tools). Allow delegation in that profile or remove the grants.
 
 sop-approval-deferred-at-capacity = 실행 {$run_id}의 승인을 재개할 수 없습니다: 실행 슬롯이 가득 찼습니다. 게이트는 계속 대기하며, 슬롯이 비면 다시 시도하세요.
 
@@ -2713,24 +2876,53 @@ sop-rpc-decision-invalid-state = 실행 {$run_id}을(를) 현재 상태에서 �
 
 sop-rpc-decision-unauthorized = RPC 주체가 이 SOP 단계를 확인할 권한이 없습니다.
 
+sop-rpc-principal-ceiling-required = Procedure execution requires an administrator until headless steps preserve the caller's principal restrictions.
+
 sop-rpc-policy-missing = SOP 승인 정책 '{$name}'이(가) 구성되어 있지 않습니다.
 
 sop-rpc-policy-unavailable = 대기 중인 SOP 정책을 사용할 수 없습니다: {$reason}.
 
 # ── Runtime command construction — shell and skill shell tools ──
-
 tool-runtime-command-build-failed = 런타임 명령을 빌드하지 못했습니다: {$error}
 
 tool-runtime-command-docker-workspace-path = 런타임 명령을 빌드하지 못했습니다: Docker 작업 공간 경로 {$path}을(를) 정규화하지 못했습니다: {$cause}
 
-
-
 tool-runtime-command-docker-allowed-root = 런타임 명령을 빌드하지 못했습니다: Docker 작업 공간 루트 {$path}을(를) 정규화하지 못했습니다: {$cause}
+
+tool-file-read-error-pattern-not-allowed = Path not allowed by file_read allowed patterns: '{ $path }'
+
+# ── Shell tool failure labels (user-facing ToolComplete.error) ──
+tool-shell-exit-status = exit status { $code }
+
+tool-shell-killed-by-signal = killed by signal { $signal }
+
+tool-shell-exited-unsuccessfully = exited unsuccessfully
+
+tool-shell-failure-with-detail = { $status }: { $detail }
+
+# ── Tool arguments a tool's schema does not declare ──
+# Returned to the model when a call carries a top-level argument the tool does
+# not accept. $names lists the undeclared names, each in single quotes,
+# separated by ", "; $declared lists the accepted names separated by ", ".
+# $count_plural is "one" for a single undeclared name, otherwise "other".
+tool-error-undeclared-arguments =
+    { $count_plural ->
+        [one] Unknown argument { $names }. Use { $declared }.
+       *[other] Unknown arguments { $names }. Use { $declared }.
+    }
+
+# The same refusal for a tool that accepts no arguments at all.
+
+tool-error-undeclared-arguments-none-declared =
+    { $count_plural ->
+        [one] Unknown argument { $names }. This tool takes no arguments.
+       *[other] Unknown arguments { $names }. This tool takes no arguments.
+    }
 
 # ── Terminal tool approval ──
 # The ASCII shortcut tokens stay aligned with the Rust-owned response parser.
-
 cli-approval-request = 🔧 에이전트가 실행하려고 합니다: {$tool}
+
 
 cli-approval-prompt = { "   " }[Y] 예 / [N] 아니요 / [A] 항상 ({$tool}):{ " " }
 
@@ -2742,7 +2934,6 @@ cli-approval-prompt = { "   " }[Y] 예 / [N] 아니요 / [A] 항상 ({$tool}):{ 
 # KEYWORDS parsed by `util::parse_approval_reply` (yes/y/approve, no/n/deny,
 # always) stay hardcoded ASCII in Rust — only the surrounding prose is
 # localized here.
-
 channel-approval-heading = 도구 승인 필요
 
 channel-approval-independent-delegate = {$caller}의 독립 위임 {$target}
@@ -2758,6 +2949,8 @@ channel-approval-btn-approve = 승인
 channel-approval-btn-deny = 거부
 
 channel-approval-btn-always = 항상
+
+channel-approval-react-instruction = React ✅ to approve once, 🔁 to allow this tool for the rest of the session, or ❌ to deny.
 
 channel-approval-tap-instruction = 아래 버튼을 누르세요:
 
@@ -2824,8 +3017,8 @@ channel-approval-opt-allow-always = 항상 허용
 channel-approval-opt-reject = 거부
 
 channel-approval-opt-reject-with-edit = 편집하여 거부
-# ── Peer-agent delivery ──
 
+# ── Peer-agent delivery ──
 peer-delivery-control-plane-unavailable = 프로세스 내 피어 전달에는 사용 가능한 내구성 작업 저장소가 필요합니다: {$error}
 
 peer-delivery-registration-failed = 피어 전달이 거부되었습니다: {$error}
@@ -2835,7 +3028,6 @@ peer-delivery-accepted = 피어 에이전트 "{$recipient}"에 대한 프로세�
 tool-git-operations-error-docker-runtime-write-unsupported = Docker 런타임에서는 Git 쓰기 명령을 사용할 수 없습니다. 해당 컨테이너에 국한할 수 없기 때문입니다.
 
 # ── RPC inbound authentication ──
-
 rpc-auth-required-token = 인증 필요: initialize에 auth_token을 제시하거나 매핑된 로컬 uid로 연결하세요
 
 rpc-auth-credential-rejected = 자격 증명 거부됨
@@ -2856,6 +3048,8 @@ rpc-auth-local-roster-required = 로컬 사용자 명단이 구성되어 있습�
 
 rpc-auth-remote-token-required = 원격 연결은 initialize에 auth_token을 제시해야 합니다
 
+rpc-auth-inproc-token-required = In-process connections must present auth_token in initialize
+
 rpc-auth-first-call-initialize = 첫 호출은 'initialize'여야 합니다
 
 rpc-auth-revalidation-due = 자격 증명 재검증 시점: 다시 초기화하여 재검증하세요
@@ -2864,13 +3058,88 @@ rpc-auth-pairing-revoked = 페어링 토큰이 폐기되었습니다: 다시 페
 
 cron-agent-job-failed = 예약된 작업을 완료할 수 없었습니다. 다시 시도하거나 관리자에게 로그 확인을 요청하세요.
 
-# Atomic RPC configuration batches
+# Principal-owned delegation
 
+delegate-owned-background-unavailable = Background delegation and task management are unavailable in principal-owned sessions until task results enforce principal ownership. Use synchronous delegation instead.
+
+# Atomic RPC configuration batches
 rpc-config-set-many-empty = config/set-many에는 `sets`에 항목이 하나 이상 필요합니다
 
 rpc-config-set-many-limit = config/set-many는 `sets`에 최대 { $limit }개 항목을 허용합니다. 받은 항목: { $count }개
 
 rpc-config-set-many-entry-rejected = config/set-many 항목 { $index } (`{ $prop }`)이(가) 거부되었습니다. 저장된 것이 없습니다: { $reason }
 
+rpc-cron-agent-principal-required = Agent cron jobs do not carry principal restrictions; only administrators may modify or trigger them.
+
+cron-rpc-requested-agent-forbidden = The principal is not entitled to the requested agent.
+
 skill-http-request-timeout = HTTP 요청 시간이 초과되었습니다
 
+sop-store-busy = SOP storage is busy or unavailable; retry the request.
+
+sop-store-nonblocking-unavailable = SOP storage cannot provide immediate access; this request was refused.
+
+sop-rpc-definition-unavailable = The procedure definition is no longer available.
+
+cli-sop-run-unavailable = SOP run unavailable in this session.
+
+cli-sop-step-owner-principal-mismatch = SOP step refused: this run belongs to a different principal than the one this turn's capabilities act for.
+
+cli-sop-step-owner-memory-unavailable = SOP step failed: the memory of this run's owner is unavailable ({ $error }).
+
+# Result-aware Agent loop recovery
+turn-repeated-success-advisory = The same tool call returned the same successful result repeatedly. Reconsider whether another call will help. Polling may continue when needed.
+
+turn-repeated-failure-recovery = The same tool call failed with the same result repeatedly. Change the approach or explain the blocker. One further identical retry is available before this turn stops.
+
+turn-repeated-failure-exhausted = The recovery retry failed with the same result, so this turn has stopped. Completed tool results have been preserved. You can retry in a new turn.
+
+turn-repeated-failure-retry-skipped = Skipped an additional identical call in this recovery batch. Only one recovery retry is available.
+
+cli-auth-usage-heading = Codex subscription usage (times in UTC)
+
+cli-auth-usage-window-five-hour = 5-hour
+
+cli-auth-usage-window-weekly = Weekly
+
+cli-auth-usage-window = {$window}: {$used}, resets {$reset}
+
+cli-auth-usage-window-not-reported = {$window}: not reported
+
+cli-auth-usage-percent = {$percent}% used
+
+cli-auth-usage-unknown = unknown
+
+cli-auth-usage-err-unsupported-route = Codex usage supports only a configured native `openai.<alias>` route that uses Codex OAuth with the default endpoint.
+
+cli-auth-usage-err-auth-store = The local auth profile store could not be read.
+
+cli-auth-usage-err-profile-not-found = The requested OpenAI Codex auth profile was not found.
+
+cli-auth-usage-err-no-profile = No OpenAI Codex OAuth profile found; run `zeroclaw auth login --model-provider openai-codex`.
+
+cli-auth-usage-err-not-oauth = The OpenAI Codex auth profile is not OAuth-based.
+
+cli-auth-usage-err-access-token-missing = The selected OpenAI Codex OAuth profile has no access token. Run `zeroclaw auth login --model-provider openai-codex` to sign in again.
+
+cli-auth-usage-err-token-expired = The OpenAI Codex access token is expired. Usage lookup does not refresh tokens; run `zeroclaw auth refresh --model-provider openai-codex` first.
+
+cli-auth-usage-err-account-missing = The OpenAI Codex auth profile has no account id.
+
+cli-auth-usage-err-account-mismatch = The OpenAI Codex access token and the stored account id belong to different accounts.
+
+cli-auth-usage-err-response-account = The usage response belongs to a different account than the requested one.
+
+cli-auth-usage-err-client = The HTTP client could not be built.
+
+cli-auth-usage-err-transport = The usage request failed or timed out.
+
+cli-auth-usage-err-http-status = The usage endpoint returned HTTP {$status}.
+
+cli-auth-usage-err-body-too-large = The usage response exceeded the size limit.
+
+cli-auth-usage-err-malformed = The usage response could not be parsed.
+
+cli-auth-usage-err-ambiguous = The usage response reported the same window more than once.
+
+cli-auth-usage-err-no-windows = The usage response contained no five-hour or weekly window.
