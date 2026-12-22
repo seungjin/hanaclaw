@@ -32,7 +32,6 @@ pub struct ApplyOutcome {
 pub fn create_proposal(engine: &SopEngine, draft: ProposalDraft) -> Result<ProposalRecord> {
     let sop_name = require_nonempty("sop_name", &draft.sop_name)?;
     let procedure_markdown = require_nonempty("procedure_markdown", &draft.procedure_markdown)?;
-    let description = require_nonempty("description", &draft.description)?;
     let existing = engine.get_sop(sop_name);
     let kind = if existing.is_some() {
         ProposalKind::Update
@@ -41,23 +40,30 @@ pub fn create_proposal(engine: &SopEngine, draft: ProposalDraft) -> Result<Propo
     };
     let manifest_toml = match draft.manifest_toml {
         Some(toml) if !toml.trim().is_empty() => toml,
-        _ => default_manifest_toml(sop_name, description),
+        _ => default_manifest_toml(
+            sop_name,
+            require_nonempty("description", &draft.description)?,
+        ),
     };
     if let Some(reason) = scan_candidate(&manifest_toml, procedure_markdown) {
         bail!("proposal rejected: {reason}");
+    }
+    let target = existing.and_then(|sop| sop.location.as_deref());
+    let slug = slugify(sop_name);
+    // Only proposals without an existing target need to derive a directory
+    // from the name. An update can use a neutral label in its proposal ID.
+    if target.is_none() {
+        ensure_relative_component(&slug)?;
     }
     validate_candidate(sop_name, &manifest_toml, procedure_markdown)?;
     let now = now_iso8601();
     let id = format!(
         "prop-{}-{}-{:08x}",
-        slugify(sop_name),
+        if slug.is_empty() { "update" } else { &slug },
         now.replace(':', "_"),
         rand::random::<u32>()
     );
-    let target_content_hash = existing
-        .and_then(|sop| sop.location.as_deref())
-        .map(hash_sop_dir)
-        .transpose()?;
+    let target_content_hash = target.map(hash_sop_dir).transpose()?;
     let proposal = ProposalRecord {
         id,
         kind,
@@ -251,7 +257,8 @@ fn load_required(engine: &SopEngine, proposal_id: &str) -> Result<ProposalRecord
 
 fn validate_candidate(sop_name: &str, manifest_toml: &str, procedure_markdown: &str) -> Result<()> {
     let tmp = tempfile::tempdir()?;
-    let sop_dir = tmp.path().join(slugify(sop_name));
+    // The loader reads child directories and takes the name from SOP.toml.
+    let sop_dir = tmp.path().join("candidate");
     fs::create_dir_all(&sop_dir)?;
     fs::write(sop_dir.join("SOP.toml"), manifest_toml)?;
     fs::write(sop_dir.join("SOP.md"), procedure_markdown)?;
@@ -402,9 +409,6 @@ fn atomic_write_file(path: &Path, content: &str) -> Result<()> {
 
 fn contained_sop_dir(sops_root: &Path, sop_name: &str) -> Result<PathBuf> {
     let slug = slugify(sop_name);
-    if slug.is_empty() {
-        bail!("SOP name does not contain a safe path component");
-    }
     ensure_relative_component(&slug)?;
     let target = sops_root.join(slug);
     ensure_within_root(sops_root, &target)?;
@@ -465,6 +469,9 @@ fn resolve_existing_ancestor(path: &Path) -> Result<PathBuf> {
 }
 
 fn ensure_relative_component(component: &str) -> Result<()> {
+    if component.is_empty() {
+        bail!("SOP name does not contain a safe path component");
+    }
     let path = Path::new(component);
     if path
         .components()
@@ -569,6 +576,34 @@ mod tests {
             agent: None,
             decision: None,
         }
+    }
+
+    #[test]
+    fn proposal_manifest_uses_its_own_description() -> Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let engine = engine_with_workspace(tmp.path());
+        let manifest = default_manifest_toml("daily", "Daily check");
+        let mut draft = ProposalDraft {
+            sop_name: "daily".into(),
+            description: String::new(),
+            manifest_toml: Some(manifest.clone()),
+            procedure_markdown: "## Steps\n\n1. **Check** - Read.".into(),
+            source_run_id: None,
+            requested_by: None,
+        };
+        let proposal = create_proposal(&engine, draft.clone())?;
+        assert_eq!(proposal.manifest_toml, manifest);
+
+        draft.manifest_toml = Some("  ".into());
+        assert!(create_proposal(&engine, draft.clone()).is_err());
+        draft.description = "Daily check".into();
+        assert_eq!(
+            create_proposal(&engine, draft.clone())?.manifest_toml,
+            manifest
+        );
+        draft.manifest_toml = Some("[invalid".into());
+        assert!(create_proposal(&engine, draft).is_err());
+        Ok(())
     }
 
     #[test]
@@ -892,6 +927,84 @@ mod tests {
             fs::read_to_string(sops.join("SOP.md")).unwrap(),
             "## Steps\n\n1. **Other** - Do it.\n"
         );
+    }
+
+    fn load_daily_sop(root: &Path) -> Result<SopEngine> {
+        let dir = root.join("sops/daily");
+        fs::create_dir_all(&dir)?;
+        fs::write(
+            dir.join("SOP.toml"),
+            "[sop]\nname = \"日报\"\ndescription = \"Daily\"\nexecution_mode = \"auto\"\n\n[[triggers]]\ntype = \"manual\"\n",
+        )?;
+        fs::write(dir.join("SOP.md"), "## Steps\n\n1. **Check** - Read.\n")?;
+        let mut engine = engine_with_workspace(root);
+        engine.reload(root);
+        assert_eq!(
+            engine.get_sop("日报").unwrap().location.as_ref(),
+            Some(&dir)
+        );
+        Ok(engine)
+    }
+
+    #[test]
+    fn existing_unicode_sop_updates_its_loaded_directory() -> Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let draft = || ProposalDraft {
+            sop_name: "日报".into(),
+            description: "Daily".into(),
+            manifest_toml: None,
+            procedure_markdown: "## Steps\n\n1. **Review** - Check results.".into(),
+            source_run_id: None,
+            requested_by: None,
+        };
+        // Without an existing directory the name still has no usable slug.
+        assert!(create_proposal(&engine_with_workspace(tmp.path()), draft()).is_err());
+        let mut engine = load_daily_sop(tmp.path())?;
+        let proposal = create_proposal(&engine, draft())?;
+        assert_eq!(proposal.kind, ProposalKind::Update);
+        let outcome = apply_proposal(&mut engine, tmp.path(), &proposal.id, None)?;
+        assert_eq!(outcome.target_dir, tmp.path().join("sops/daily"));
+        assert_eq!(
+            fs::read_to_string(outcome.target_dir.join("SOP.md"))?,
+            proposal.procedure_markdown
+        );
+        assert!(engine.get_sop("日报").is_some());
+        Ok(())
+    }
+
+    #[test]
+    fn existing_unicode_sop_captures_a_completed_run() -> Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let mut engine = load_daily_sop(tmp.path())?;
+        let event = SopEvent {
+            source: SopTriggerSource::Manual,
+            topic: None,
+            payload: None,
+            timestamp: "2026-06-30T00:00:00Z".into(),
+        };
+        let crate::sop::types::SopRunAction::ExecuteStep { run_id, .. } =
+            engine.start_run("日报", event)?
+        else {
+            panic!("expected the single step to start");
+        };
+        engine.advance_step(
+            &run_id,
+            SopStepResult {
+                effective_agent: None,
+                step_number: 1,
+                status: SopStepStatus::Completed,
+                output: "report ready".into(),
+                started_at: "2026-06-30T00:00:00Z".into(),
+                completed_at: Some("2026-06-30T00:01:00Z".into()),
+                tool_calls: Vec::new(),
+            },
+        )?;
+        let proposal = capture_successful_run(&engine, &run_id, None)?;
+        assert_eq!(proposal.kind, ProposalKind::Update);
+        assert_eq!(proposal.sop_name, "日报");
+        assert_eq!(proposal.source_run_id.as_deref(), Some(run_id.as_str()));
+        assert!(proposal.procedure_markdown.contains("report ready"));
+        Ok(())
     }
 
     #[test]
