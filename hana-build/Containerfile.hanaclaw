@@ -57,6 +57,7 @@ COPY apps/zerocode/Cargo.toml apps/zerocode/Cargo.toml
 COPY apps/zerorelay/Cargo.toml apps/zerorelay/Cargo.toml
 COPY tools/fill-translations/Cargo.toml tools/fill-translations/Cargo.toml
 COPY xtask/Cargo.toml xtask/Cargo.toml
+COPY xtask/mcp-echo-fixture/Cargo.toml xtask/mcp-echo-fixture/Cargo.toml
 COPY web/package.json web/package-lock.json web/
 
 # Same stub set as the builder: `spec-dump` builds `xtask` inside the
@@ -74,11 +75,15 @@ RUN mkdir -p src src/bin benches apps/tauri/src apps/zerocode/src apps/zerorelay
     && echo "" > apps/zerorelay/src/lib.rs \
     && echo "fn main() {}" > tools/fill-translations/src/main.rs \
     && echo "" > xtask/src/lib.rs \
+    && mkdir -p xtask/mcp-echo-fixture/src \
+    && echo "fn main() {}" > xtask/mcp-echo-fixture/src/main.rs \
     && echo "fn main() {}" > xtask/src/bin/mdbook.rs \
     && echo "fn main() {}" > xtask/src/bin/fluent.rs \
     && echo "fn main() {}" > xtask/src/bin/web.rs \
     && mkdir -p crates/zeroclaw-hardware/examples crates/zeroclaw-plugins/examples \
     && echo "fn main() {}" > crates/zeroclaw-hardware/examples/esp32_sim.rs \
+    && mkdir -p crates/zeroclaw-infra/benches \
+    && echo "fn main() {}" > crates/zeroclaw-infra/benches/session_sqlite.rs \
     && echo "fn main() {}" > crates/zeroclaw-plugins/examples/sign_manifest.rs \
     && for d in crates/*/; do \
         [ "$d" = "crates/zeroclaw-macros/" ] && continue; \
@@ -166,6 +171,7 @@ COPY apps/zerocode/Cargo.toml apps/zerocode/Cargo.toml
 COPY apps/zerorelay/Cargo.toml apps/zerorelay/Cargo.toml
 COPY tools/fill-translations/Cargo.toml tools/fill-translations/Cargo.toml
 COPY xtask/Cargo.toml xtask/Cargo.toml
+COPY xtask/mcp-echo-fixture/Cargo.toml xtask/mcp-echo-fixture/Cargo.toml
 RUN mkdir -p src src/bin benches apps/tauri/src apps/zerocode/src apps/zerorelay/src tools/fill-translations/src xtask/src/bin \
     && echo "fn main() {}" > src/main.rs \
     && echo "" > src/lib.rs \
@@ -179,11 +185,15 @@ RUN mkdir -p src src/bin benches apps/tauri/src apps/zerocode/src apps/zerorelay
     && echo "" > apps/zerorelay/src/lib.rs \
     && echo "fn main() {}" > tools/fill-translations/src/main.rs \
     && echo "" > xtask/src/lib.rs \
+    && mkdir -p xtask/mcp-echo-fixture/src \
+    && echo "fn main() {}" > xtask/mcp-echo-fixture/src/main.rs \
     && echo "fn main() {}" > xtask/src/bin/mdbook.rs \
     && echo "fn main() {}" > xtask/src/bin/fluent.rs \
     && echo "fn main() {}" > xtask/src/bin/web.rs \
     && mkdir -p crates/zeroclaw-hardware/examples crates/zeroclaw-plugins/examples \
     && echo "fn main() {}" > crates/zeroclaw-hardware/examples/esp32_sim.rs \
+    && mkdir -p crates/zeroclaw-infra/benches \
+    && echo "fn main() {}" > crates/zeroclaw-infra/benches/session_sqlite.rs \
     && echo "fn main() {}" > crates/zeroclaw-plugins/examples/sign_manifest.rs \
     && for d in crates/*/; do \
         [ "$d" = "crates/zeroclaw-macros/" ] && continue; \
