@@ -2,8 +2,15 @@
 FROM alpine:latest
 
 ARG PYTHON_VERSION=3.14
+ARG RUST_TOOLCHAIN=nightly-2026-12-06
+ARG WASMTIME_VERSION=52.0.1
+ARG WAC_VERSION=0.12.1
 
-RUN apk add --no-cache uv gcompat git curl wget bash fish wasmtime ripgrep go
+# `wasmtime` from apk is 44.x and cannot load WASI p3 / async components
+# ("stream requires the component model async feature"), so we drop it here
+# and install the musl release build below instead.
+# `xz` is needed to unpack the .tar.xz releases; `gcc musl-dev` for host builds.
+RUN apk add --no-cache uv gcompat git curl wget bash fish ripgrep go xz gcc musl-dev
 
 ENV UV_PYTHON_INSTALL_DIR=/opt/uv/python
 ENV UV_TOOL_BIN_DIR=/opt/uv/bin
@@ -21,5 +28,42 @@ RUN PYTHON_BIN=$(uv python find ${PYTHON_VERSION}) && \
 
 RUN chmod -R 755 /opt/uv
 
+# --- Rust: nightly (wasm32-wasip3 is nightly-only) -------------------------
+ENV RUSTUP_HOME=/usr/local/rustup \
+    CARGO_HOME=/usr/local/cargo \
+    PATH="/usr/local/cargo/bin:${PATH}"
+
+RUN set -eux; \
+    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs -o /tmp/rustup-init.sh; \
+    sh /tmp/rustup-init.sh -y --no-modify-path --profile minimal --default-toolchain none; \
+    rm -f /tmp/rustup-init.sh; \
+    rustup toolchain install "${RUST_TOOLCHAIN}" --profile minimal; \
+    # wasm32-wasip3 for the bot; the two host targets because rust-toolchain.toml
+    # pins x86_64-unknown-linux-gnu + the box itself is musl-based, so rustup
+    # must not try to download std at runtime.
+    rustup target add --toolchain "${RUST_TOOLCHAIN}" \
+        wasm32-wasip3 x86_64-unknown-linux-gnu x86_64-unknown-linux-musl; \
+    rustup default "${RUST_TOOLCHAIN}"; \
+    rustc --version; cargo --version
+
+# --- wac: composes the bot with the image-alt-text / place-random components -
+RUN set -eux; \
+    curl -fsSL -o /usr/local/bin/wac \
+      "https://github.com/bytecodealliance/wac/releases/download/v${WAC_VERSION}/wac-cli-x86_64-unknown-linux-musl"; \
+    chmod 755 /usr/local/bin/wac; \
+    wac --version
+
+# --- wasmtime 52 (musl build; the x86_64-linux one fails with __res_init) ---
+RUN set -eux; \
+    curl -fsSL -o /tmp/wt.tar.xz \
+      "https://github.com/bytecodealliance/wasmtime/releases/download/v${WASMTIME_VERSION}/wasmtime-v${WASMTIME_VERSION}-x86_64-musl.tar.xz"; \
+    tar -xJf /tmp/wt.tar.xz -C /tmp; \
+    install -m 755 "/tmp/wasmtime-v${WASMTIME_VERSION}-x86_64-musl/wasmtime" /usr/local/bin/wasmtime; \
+    rm -rf /tmp/wt.tar.xz /tmp/wasmtime-v*; \
+    wasmtime --version
+
 RUN mkdir -p /workspace
 WORKDIR /workspace
+
+
+
