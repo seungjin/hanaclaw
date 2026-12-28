@@ -472,35 +472,45 @@ impl ShellCommandCleanup for DockerShellCleanup {
     }
 }
 
+fn build_docker_shell_cleanup(command: &tokio::process::Command) -> Result<DockerShellCleanup> {
+    let mut args = command.as_std().get_args().peekable();
+    // `podman_remote` emits `--remote` as a global flag before the
+    // subcommand, so preserve it for the removal invocation as well.
+    let remote = args.next_if(|arg| *arg == OsStr::new("--remote")).is_some();
+    anyhow::ensure!(
+        args.next() == Some(OsStr::new("run")) && args.next() == Some(OsStr::new("--name")),
+        "Docker shell cleanup requires the runtime-built command"
+    );
+    let name = args
+        .next()
+        .context("Docker shell command is missing its container name")?;
+    let target = name
+        .to_str()
+        .filter(|value| is_runtime_owned_container_name(value))
+        .context("Docker cleanup target is not a valid runtime-owned name")?
+        .to_owned();
+    let mut removal = tokio::process::Command::new(command.as_std().get_program());
+    if remote {
+        removal.arg("--remote");
+    }
+    removal
+        .args([
+            OsStr::new("rm"),
+            OsStr::new("--force"),
+            OsStr::new("--"),
+            name,
+        ])
+        .stdin(std::process::Stdio::null())
+        .kill_on_drop(true);
+    Ok(DockerShellCleanup { target, removal })
+}
+
 impl RuntimeAdapter for DockerRuntime {
     fn shell_command_cleanup(
         &self,
         command: &tokio::process::Command,
     ) -> Result<Option<Box<dyn ShellCommandCleanup>>> {
-        let mut args = command.as_std().get_args();
-        anyhow::ensure!(
-            args.next() == Some(OsStr::new("run")) && args.next() == Some(OsStr::new("--name")),
-            "Docker shell cleanup requires the runtime-built command"
-        );
-        let name = args
-            .next()
-            .context("Docker shell command is missing its container name")?;
-        let target = name
-            .to_str()
-            .filter(|value| is_runtime_owned_container_name(value))
-            .context("Docker cleanup target is not a valid runtime-owned name")?
-            .to_owned();
-        let mut removal = tokio::process::Command::new(command.as_std().get_program());
-        removal
-            .args([
-                OsStr::new("rm"),
-                OsStr::new("--force"),
-                OsStr::new("--"),
-                name,
-            ])
-            .stdin(std::process::Stdio::null())
-            .kill_on_drop(true);
-        Ok(Some(Box::new(DockerShellCleanup { target, removal })))
+        Ok(Some(Box::new(build_docker_shell_cleanup(command)?)))
     }
 
     fn name(&self) -> &str {
@@ -758,6 +768,10 @@ mod tests {
             vec!["run", "--name", "zeroclaw-shell-not-a-uuid"],
             vec!["run", "--name", "--force"],
             vec!["run", "--rm", "alpine", "sh", "-c", "echo --name other"],
+            vec!["--remote"],
+            vec!["--remote", "run"],
+            vec!["--remote", "start", "--name", "other"],
+            vec!["--remote", "run", "--name", "other-container"],
         ] {
             let mut command = tokio::process::Command::new("docker");
             command.args(&args);
@@ -768,6 +782,31 @@ mod tests {
             .build_shell_command_with_launcher("echo ok", None, &[], Path::new("docker"))
             .unwrap();
         assert!(runtime.shell_command_cleanup(&built).unwrap().is_some());
+    }
+
+    #[test]
+    fn docker_cleanup_preserves_podman_remote_global_flag() {
+        let runtime = DockerRuntime::new(DockerRuntimeConfig {
+            podman: true,
+            podman_remote: true,
+            ..Default::default()
+        });
+        let built = runtime
+            .build_shell_command_with_launcher("echo ok", None, &[], Path::new("podman"))
+            .unwrap();
+        assert!(runtime.shell_command_cleanup(&built).unwrap().is_some());
+
+        let cleanup = build_docker_shell_cleanup(&built).unwrap();
+        let args = cleanup
+            .removal
+            .as_std()
+            .get_args()
+            .map(|arg| arg.to_str().unwrap())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            args,
+            ["--remote", "rm", "--force", "--", cleanup.target.as_str()]
+        );
     }
 
     #[test]
