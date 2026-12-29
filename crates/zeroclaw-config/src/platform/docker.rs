@@ -171,6 +171,11 @@ impl DockerRuntime {
                 uuid::Uuid::new_v4()
             ))
             .arg("--rm")
+            // Pods created by `podman kube play` default to restart=always,
+            // and containers added with `--pod` inherit the pod's restart
+            // policy. Without an explicit `no`, a finished one-shot shell is
+            // restarted forever instead of being removed by `--rm`.
+            .arg("--restart=no")
             .arg("--init")
             .arg("--interactive");
 
@@ -799,6 +804,26 @@ mod tests {
             .map(|arg| arg.to_str().unwrap())
             .collect::<Vec<_>>();
         assert_eq!(args, ["rm", "--force", "--", cleanup.target.as_str()]);
+    }
+
+    #[test]
+    fn docker_shell_command_disables_pod_inherited_restart_policy() {
+        let runtime = DockerRuntime::new(DockerRuntimeConfig {
+            podman: true,
+            podman_remote: true,
+            pod: Some("hanaclaw".into()),
+            ..Default::default()
+        });
+        let args = command_args(&runtime);
+        let restart_idx = args
+            .iter()
+            .position(|arg| arg == "--restart=no")
+            .expect("expected --restart=no flag");
+        assert!(args.iter().any(|arg| arg == "--pod"));
+        assert!(
+            args[..restart_idx].iter().any(|arg| arg == "--rm"),
+            "expected --restart=no before the image: {args:?}"
+        );
     }
 
     #[test]
