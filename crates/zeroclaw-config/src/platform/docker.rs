@@ -472,7 +472,10 @@ impl ShellCommandCleanup for DockerShellCleanup {
     }
 }
 
-fn build_docker_shell_cleanup(command: &tokio::process::Command) -> Result<DockerShellCleanup> {
+fn build_docker_shell_cleanup(
+    command: &tokio::process::Command,
+    podman: bool,
+) -> Result<DockerShellCleanup> {
     let mut args = command.as_std().get_args().peekable();
     // `podman_remote` emits `--remote` as a global flag before the
     // subcommand, so preserve it for the removal invocation as well.
@@ -493,13 +496,15 @@ fn build_docker_shell_cleanup(command: &tokio::process::Command) -> Result<Docke
     if remote {
         removal.arg("--remote");
     }
+    removal.args([OsStr::new("rm"), OsStr::new("--force")]);
+    if podman {
+        // `rm --force` otherwise waits the default 10s stop timeout for the
+        // shell to honor SIGTERM, which can outlast the caller's cleanup
+        // budget; `--time 0` kills the container immediately.
+        removal.args([OsStr::new("--time"), OsStr::new("0")]);
+    }
     removal
-        .args([
-            OsStr::new("rm"),
-            OsStr::new("--force"),
-            OsStr::new("--"),
-            name,
-        ])
+        .args([OsStr::new("--"), name])
         .stdin(std::process::Stdio::null())
         .kill_on_drop(true);
     Ok(DockerShellCleanup { target, removal })
@@ -510,7 +515,10 @@ impl RuntimeAdapter for DockerRuntime {
         &self,
         command: &tokio::process::Command,
     ) -> Result<Option<Box<dyn ShellCommandCleanup>>> {
-        Ok(Some(Box::new(build_docker_shell_cleanup(command)?)))
+        Ok(Some(Box::new(build_docker_shell_cleanup(
+            command,
+            self.config.podman,
+        )?)))
     }
 
     fn name(&self) -> &str {
@@ -782,6 +790,15 @@ mod tests {
             .build_shell_command_with_launcher("echo ok", None, &[], Path::new("docker"))
             .unwrap();
         assert!(runtime.shell_command_cleanup(&built).unwrap().is_some());
+
+        let cleanup = build_docker_shell_cleanup(&built, false).unwrap();
+        let args = cleanup
+            .removal
+            .as_std()
+            .get_args()
+            .map(|arg| arg.to_str().unwrap())
+            .collect::<Vec<_>>();
+        assert_eq!(args, ["rm", "--force", "--", cleanup.target.as_str()]);
     }
 
     #[test]
@@ -796,7 +813,7 @@ mod tests {
             .unwrap();
         assert!(runtime.shell_command_cleanup(&built).unwrap().is_some());
 
-        let cleanup = build_docker_shell_cleanup(&built).unwrap();
+        let cleanup = build_docker_shell_cleanup(&built, true).unwrap();
         let args = cleanup
             .removal
             .as_std()
@@ -805,7 +822,15 @@ mod tests {
             .collect::<Vec<_>>();
         assert_eq!(
             args,
-            ["--remote", "rm", "--force", "--", cleanup.target.as_str()]
+            [
+                "--remote",
+                "rm",
+                "--force",
+                "--time",
+                "0",
+                "--",
+                cleanup.target.as_str()
+            ]
         );
     }
 
