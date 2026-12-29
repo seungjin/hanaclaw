@@ -102,10 +102,14 @@ RUN mkdir -p src src/bin benches apps/tauri/src apps/zerocode/src apps/zerorelay
     done \
     && echo "fn main() {}" > crates/zeroclaw-log/tests/fixtures/attribution-macro-consumer/src/main.rs
 
+# Buildah keeps cache mounts under $TMPDIR, outside image layers, so they can
+# vanish while this cached fetch layer is still reused. The offline build step
+# below re-fetches when this sentinel is missing.
 RUN --mount=type=cache,id=hanaclaw-cargo-registry,target=/root/.cargo/registry,sharing=locked \
     --mount=type=cache,id=hanaclaw-cargo-git,target=/root/.cargo/git,sharing=locked \
     --mount=type=cache,id=hanaclaw-web-target,target=/src/target,sharing=locked \
-    cargo fetch --locked
+    cargo fetch --locked \
+    && touch /root/.cargo/registry/.hanaclaw-fetched
 
 RUN cd web && npm ci --ignore-scripts
 
@@ -128,7 +132,10 @@ COPY apps/zerocode/src/ apps/zerocode/src/
 RUN --mount=type=cache,id=hanaclaw-cargo-registry,target=/root/.cargo/registry,sharing=locked \
     --mount=type=cache,id=hanaclaw-cargo-git,target=/root/.cargo/git,sharing=locked \
     --mount=type=cache,id=hanaclaw-web-target,target=/src/target,sharing=locked \
-    cargo run --release --offline --frozen -p xtask --bin web -- spec-dump --out /tmp/spec-dump
+    if [ ! -f /root/.cargo/registry/.hanaclaw-fetched ]; then \
+        cargo fetch --locked && touch /root/.cargo/registry/.hanaclaw-fetched; \
+    fi \
+    && cargo run --release --offline --frozen -p xtask --bin web -- spec-dump --out /tmp/spec-dump
 
 COPY web/ web/
 RUN cp /tmp/spec-dump/api-descriptions.ts /tmp/spec-dump/api-enums.ts web/src/lib/ \
@@ -212,10 +219,12 @@ RUN mkdir -p src src/bin benches apps/tauri/src apps/zerocode/src apps/zerorelay
     done \
     && echo "fn main() {}" > crates/zeroclaw-log/tests/fixtures/attribution-macro-consumer/src/main.rs
 
+# Same cache-mount sentinel guard as web-builder.
 RUN --mount=type=cache,id=hanaclaw-cargo-registry,target=/root/.cargo/registry,sharing=locked \
     --mount=type=cache,id=hanaclaw-cargo-git,target=/root/.cargo/git,sharing=locked \
     --mount=type=cache,id=hanaclaw-target,target=/src/target,sharing=locked \
-    cargo fetch --locked
+    cargo fetch --locked \
+    && touch /root/.cargo/registry/.hanaclaw-fetched
 
 # 2. Copy only build-relevant sources, then rebuild the stubbed binaries for
 #    real. apps/zerocode ships in the image and its source embeds generated
@@ -245,6 +254,9 @@ RUN --mount=type=cache,id=hanaclaw-cargo-registry,target=/root/.cargo/registry,s
     && if [ -z "$ZEROCLAW_CARGO_FLAGS" ]; then \
          echo "ERROR: ZEROCLAW_CARGO_FLAGS is empty; the feature ARG was not passed to this stage" >&2; \
          exit 1; \
+       fi \
+    && if [ ! -f /root/.cargo/registry/.hanaclaw-fetched ]; then \
+         cargo fetch --locked && touch /root/.cargo/registry/.hanaclaw-fetched; \
        fi \
     && cargo build --offline --frozen --release -p zeroclaw -p zerocode $ZEROCLAW_CARGO_FLAGS \
     && cp target/release/zeroclaw /src/zeroclaw \
